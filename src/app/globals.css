@@ -1,0 +1,357 @@
+@import "tailwindcss";
+
+/* ============================================
+   TAILWIND v4 THEME TOKENS
+   ============================================ */
+@theme inline {
+  /* Font families — referencing next/font/google CSS variables */
+  --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-outfit), var(--font-inter), sans-serif;
+
+  /* Color palette — shared (resolved via data-theme) */
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-light: var(--primary-light);
+  --color-secondary: var(--secondary);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border-color);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-glow: var(--accent-glow);
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-border: var(--nav-border);
+  --color-switch-bg: var(--switch-bg);
+  --color-switch-knob: var(--switch-knob);
+}
+
+/* ============================================
+   THEME: KLASIK (Mode Sederhana)
+   Clean, high-contrast, large typography.
+   Warm earthy palette — trust & readability.
+   ============================================ */
+:root,
+[data-theme="klasik"] {
+  --bg: #FAFAF8;
+  --fg: #1A1A1A;
+  --primary: #B8860B;
+  --primary-hover: #9A7209;
+  --primary-light: #FFF3D6;
+  --secondary: #2E5A3A;
+  --surface: #FFFFFF;
+  --surface-hover: #F5F2ED;
+  --border-color: #D6CDB8;
+  --muted: #6B6355;
+  --accent: #C4581A;
+  --accent-glow: rgba(196, 88, 26, 0.15);
+  --nav-bg: #FFFFFF;
+  --nav-border: #E8DFC8;
+  --switch-bg: #E8DFC8;
+  --switch-knob: #B8860B;
+
+  --base-font-size: 18px;
+  --nav-height: 80px;
+}
+
+/* ============================================
+   THEME: MODERN (Premium Automotive Tech)
+   Inspired by: Adobe, Stripe, Linear, Vercel
+   Deep navy + Electric Blue + Amber Orange
+   ============================================ */
+[data-theme="modern"] {
+  --bg: #030712;
+  --fg: #E2E8F0;
+  --primary: #3B82F6;
+  --primary-hover: #2563EB;
+  --primary-light: rgba(59, 130, 246, 0.08);
+  --secondary: #F97316;
+  --surface: #0F172A;
+  --surface-hover: #1E293B;
+  --border-color: rgba(59, 130, 246, 0.12);
+  --muted: #64748B;
+  --accent: #06B6D4;
+  --accent-glow: rgba(6, 182, 212, 0.2);
+  --nav-bg: rgba(3, 7, 18, 0.8);
+  --nav-border: rgba(59, 130, 246, 0.08);
+  --switch-bg: #1E293B;
+  --switch-knob: #3B82F6;
+
+  --base-font-size: 16px;
+  --nav-height: 80px;
+}
+
+/* ============================================
+   BASE STYLES
+   ============================================ */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--base-font-size, 16px);
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.4s ease;
+}
+
+/* ============================================
+   SCROLLBAR — adapts to theme
+   ============================================ */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* ============================================
+   MODERN: GLASSMORPHISM
+   ============================================ */
+[data-theme="modern"] .glass {
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid rgba(59, 130, 246, 0.08);
+}
+
+/* ============================================
+   MODERN: AURORA / MESH GRADIENT BACKGROUND
+   Animated multi-layer radial gradients
+   ============================================ */
+[data-theme="modern"] .aurora-bg {
+  position: relative;
+}
+
+[data-theme="modern"] .aurora-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -30%, rgba(59, 130, 246, 0.22), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 90% 30%, rgba(6, 182, 212, 0.12), transparent 60%),
+    radial-gradient(ellipse 40% 60% at 10% 70%, rgba(249, 115, 22, 0.08), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 60% 90%, rgba(59, 130, 246, 0.06), transparent 50%);
+  animation: aurora-shift 12s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes aurora-shift {
+  0% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05) translateY(-15px);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1) translateY(5px);
+    opacity: 1;
+  }
+}
+
+/* ============================================
+   MODERN: DOT GRID PATTERN
+   Subtle matrix of dots as background overlay
+   ============================================ */
+[data-theme="modern"] .dot-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: radial-gradient(circle, rgba(59, 130, 246, 0.12) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 80%);
+}
+
+/* ============================================
+   MODERN: GRADIENT TEXT
+   Blue → Cyan gradient for headlines
+   ============================================ */
+[data-theme="modern"] .gradient-text {
+  background: linear-gradient(135deg, #3B82F6 0%, #06B6D4 60%, #38BDF8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Orange variant */
+[data-theme="modern"] .gradient-text-warm {
+  background: linear-gradient(135deg, #F97316 0%, #FBBF24 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ============================================
+   MODERN: GLOW EFFECTS
+   ============================================ */
+[data-theme="modern"] .glow-blue {
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.25), 0 0 60px rgba(59, 130, 246, 0.08);
+}
+
+[data-theme="modern"] .glow-blue-sm {
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.2);
+}
+
+[data-theme="modern"] .glow-orange {
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.2), 0 0 50px rgba(249, 115, 22, 0.06);
+}
+
+[data-theme="modern"] .glow-text {
+  text-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
+}
+
+/* ============================================
+   MODERN: SHIMMER BUTTON
+   Animated light sweep on CTA buttons
+   ============================================ */
+@keyframes shimmer-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+[data-theme="modern"] .shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-theme="modern"] .shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.15) 50%,
+    rgba(255, 255, 255, 0.08) 55%,
+    transparent 75%
+  );
+  animation: shimmer-sweep 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ============================================
+   MODERN: GLASS CARD
+   Premium card with glass + gradient border
+   ============================================ */
+[data-theme="modern"] .glass-card {
+  background: linear-gradient(
+    135deg,
+    rgba(15, 23, 42, 0.7) 0%,
+    rgba(15, 23, 42, 0.4) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(59, 130, 246, 0.1);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+}
+
+[data-theme="modern"] .glass-card:hover {
+  border-color: rgba(59, 130, 246, 0.25);
+  box-shadow: 0 8px 32px rgba(59, 130, 246, 0.08), 0 0 0 1px rgba(59, 130, 246, 0.05);
+  transform: translateY(-2px);
+}
+
+/* Gradient border variant (uses a pseudo-element for the gradient) */
+[data-theme="modern"] .gradient-border {
+  position: relative;
+}
+
+[data-theme="modern"] .gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.3), transparent 40%, rgba(6, 182, 212, 0.2));
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  opacity: 0.6;
+}
+
+[data-theme="modern"] .gradient-border:hover::before {
+  opacity: 1;
+}
+
+/* ============================================
+   MODERN: NAVBAR GRADIENT LINE
+   Animated gradient bottom border
+   ============================================ */
+[data-theme="modern"] .nav-gradient-line {
+  position: relative;
+}
+
+[data-theme="modern"] .nav-gradient-line::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(59, 130, 246, 0.4) 25%,
+    rgba(6, 182, 212, 0.3) 50%,
+    rgba(249, 115, 22, 0.2) 75%,
+    transparent 100%
+  );
+}
+
+/* ============================================
+   KLASIK THEME EXTRAS — warm, trustworthy
+   ============================================ */
+[data-theme="klasik"] .glass {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* ============================================
+   FOCUS STYLES — Accessible
+   ============================================ */
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ============================================
+   SELECTION
+   ============================================ */
+::selection {
+  background: var(--primary);
+  color: #FFFFFF;
+}
