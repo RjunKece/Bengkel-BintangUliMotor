@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🏍️ Bintang Uli Motor - Digital Workshop Platform
 
-## Getting Started
+Sebuah platform manajemen bengkel modern yang dirancang untuk menjembatani pelayanan bengkel tradisional dengan kemudahan teknologi digital. Sistem ini difokuskan pada fleksibilitas antrean, transparansi estimasi biaya, dan pelacakan status kendaraan secara real-time.
 
-First, run the development server:
+## 🚀 Tech Stack Utama
+* **Framework:** Next.js (App Router)
+* **Styling:** Tailwind CSS
+* **Animation:** Framer Motion
+* **Maps:** React-Leaflet
+* **Icons:** Lucide React
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 👥 Fitur Pelanggan (User Features)
+Sistem memfasilitasi pelanggan dengan alur interaksi end-to-end yang mulus sebelum mereka tiba di bengkel:
+* **Interactive Sparepart Wizard:** Mencari suku cadang melalui alur pemilihan dinamis yang cerdas (Pilih Merek -> Transmisi -> Tipe Motor).
+* **Smart Booking Service:** Form pendaftaran layanan dengan integrasi *auto-fill* dari data suku cadang yang dipilih sebelumnya.
+* **Tingkat Urgensi Fleksibel:** Pengguna dapat menyesuaikan kondisi mereka melalui opsi: Santai (Ditinggal), Standar (Ditungguin), atau Darurat (Butuh Penanganan Cepat).
+* **Opsi Pembelian:** Transparansi penuh dengan pilihan interaktif untuk "Pasang di Bengkel" atau "Beli/Bawa Pulang".
+* **Live Status Tracking:** Memantau progres motor melalui tiket digital interaktif tanpa perlu bertanya ke kasir (Status: *Pending -> Diterima -> Dikerjakan -> Selesai*).
+* **Interactive Location:** Peta akurat berbasis Leaflet untuk navigasi langsung ke lokasi bengkel.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🛠️ Manajemen Bengkel (Admin Features)
+Dashboard operasional dirancang agar mekanik dan admin dapat mengatur arus kerja tanpa terganggu oleh pelanggan *walk-in*:
+* **Queue Management:** Menerima dan meninjau tiket *booking* digital beserta catatan keluhan pelanggan.
+* **Dynamic Time Estimation:** Memberikan estimasi waktu pengerjaan yang akan langsung ter-update di layar pelanggan secara *real-time*.
+* **One-Click Status Update:** Mengubah status operasional kendaraan (*Pending* hingga *Selesai*) untuk memberikan kepastian kepada pelanggan.
+* **Service Control:** Mengelola ketersediaan mekanik untuk opsi penjemputan darurat di luar bengkel.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🎨 Dual-Theme UI System
+Aplikasi ini dilengkapi dengan dua mode antarmuka yang dapat diubah secara instan:
+* **Mode Klasik:** Mengedepankan fungsionalitas dengan kontras tinggi, background solid, dan tata letak rapi yang ramah untuk semua kalangan pengguna.
+* **Mode Modern:** Tampilan *Dark Mode* futuristik yang mengimplementasikan efek *glassmorphism*, transisi mulus, dan micro-interactions menggunakan Framer Motion.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 💻 Panduan Instalasi (Local Development)
+1. Clone repository:
+   ```bash
+   git clone [https://github.com/RjunKece/Bengkel-BintangUliMotor.git](https://github.com/RjunKece/Bengkel-BintangUliMotor.git)
