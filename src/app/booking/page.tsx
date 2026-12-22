@@ -31,7 +31,9 @@ import {
   Receipt,
   ShoppingBag,
   Info,
+  Send,
 } from "lucide-react";
+import ServiceCalculator from "@/components/ServiceCalculator";
 import { useTheme } from "@/context/ThemeContext";
 import { serviceTypes } from "@/data/services";
 import { formatRupiah } from "@/data/spareparts";
@@ -45,21 +47,22 @@ import {
 
 /* ─── Animation ───────────────────────────── */
 const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 30 },
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
     transition: {
       delay: i * 0.08,
-      duration: 0.5,
-      ease: [0.25, 0.46, 0.45, 0.94] as const,
+      type: "spring" as const,
+      stiffness: 280,
+      damping: 24,
     },
   }),
 } as const;
 
 const stagger = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.06 } },
+  visible: { transition: { staggerChildren: 0.08, delayChildren: 0.05 } },
 };
 
 /* ─── Types ───────────────────────────────── */
@@ -248,7 +251,7 @@ export default function BookingPage() {
    ═══════════════════════════════════════════ */
 function BookingContent() {
   const { theme } = useTheme();
-  const isModern = theme === "modern";
+  const isModern = (theme as string) === "modern";
   const searchParams = useSearchParams();
 
   /* ── Parse URL Params (from Sparepart page) ── */
@@ -401,22 +404,32 @@ function BookingContent() {
 
   /* ── Shared Styles ── */
   const inputClass = (fieldName: keyof FormErrors) =>
-    `w-full rounded-xl transition-all duration-200 outline-none ${
-      isModern
-        ? `bg-surface border ${
-            errors[fieldName]
-              ? "border-secondary"
-              : "border-border focus:border-primary/40 focus:shadow-[0_0_12px_rgba(59,130,246,0.1)]"
-          } pl-11 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted/50`
-        : `bg-surface border-2 ${
+    isModern
+      ? `futuristic-input ${errors[fieldName] ? "input-error" : ""}`
+      : `w-full rounded-xl transition-all duration-200 outline-none bg-surface border-2 ${
             errors[fieldName]
               ? "border-accent"
               : "border-border focus:border-primary/40"
-          } pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-muted/50`
-    }`;
+          } pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-muted/50`;
+
+  const selectClass = (fieldName: keyof FormErrors) =>
+    isModern
+      ? `futuristic-input-select ${errors[fieldName] ? "input-error" : ""}`
+      : `w-full rounded-xl transition-all duration-200 outline-none bg-surface border-2 ${
+            errors[fieldName]
+              ? "border-accent"
+              : "border-border focus:border-primary/40"
+          } pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-muted/50 appearance-none cursor-pointer`;
+
+  const textareaClass = (fieldName?: keyof FormErrors) =>
+    isModern
+      ? `futuristic-textarea ${fieldName && errors[fieldName] ? "input-error" : ""}`
+      : `w-full rounded-xl transition-all duration-200 outline-none resize-none bg-surface border-2 ${
+            fieldName && errors[fieldName] ? "border-accent" : "border-border focus:border-primary/40"
+          } pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-muted/50`;
 
   const labelClass = isModern
-    ? "block text-xs font-medium text-muted uppercase tracking-wider mb-2"
+    ? "block text-xs font-medium text-muted/70 uppercase tracking-wider mb-2"
     : "block text-sm font-semibold text-foreground mb-2";
 
   const errorClass = isModern
@@ -428,7 +441,7 @@ function BookingContent() {
     : "font-display font-extrabold text-lg text-foreground flex items-center gap-2.5 mb-5";
 
   const cardClass = isModern
-    ? "glass-card gradient-border rounded-2xl p-6 md:p-7"
+    ? "modern-glass-container radial-accent rounded-2xl p-6 md:p-7 overflow-hidden"
     : "bg-surface border-2 border-border shadow-sm rounded-2xl p-6 md:p-8";
 
   /* ═══════════════════════════════════════════
@@ -436,16 +449,25 @@ function BookingContent() {
      ═══════════════════════════════════════════ */
   if (ticket) {
     return (
-      <div className={isModern ? "aurora-bg dot-grid min-h-screen" : "min-h-screen"}>
+      <div className={isModern ? "aurora-bg dot-grid min-h-screen bg-slate-950" : "min-h-screen"}>
         <section className={isModern ? "relative z-10 py-8 md:py-12" : "py-10 md:py-14"}>
           <div className="max-w-3xl mx-auto px-6 md:px-10">
-            <TicketView
-              ticket={ticket}
-              isModern={isModern}
-              onStatusChange={(status) => setTicket((prev) => (prev ? { ...prev, status } : null))}
-              onReset={resetAll}
-              cardClass={cardClass}
-            />
+            <AnimatePresence mode="wait">
+              <motion.div
+                key="ticket-view"
+                initial={{ opacity: 0, scale: 0.9, y: 40, filter: "blur(8px)" }}
+                animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
+                transition={{ type: "spring", stiffness: 200, damping: 25, delay: 0.1 }}
+              >
+                <TicketView
+                  ticket={ticket}
+                  isModern={isModern}
+                  onStatusChange={(status) => setTicket((prev) => (prev ? { ...prev, status } : null))}
+                  onReset={resetAll}
+                  cardClass={cardClass}
+                />
+              </motion.div>
+            </AnimatePresence>
           </div>
         </section>
       </div>
@@ -456,7 +478,7 @@ function BookingContent() {
      RENDER: BOOKING FORM
      ═══════════════════════════════════════════ */
   return (
-    <div className={isModern ? "aurora-bg dot-grid min-h-screen" : "min-h-screen"}>
+    <div className={isModern ? "aurora-bg dot-grid min-h-screen bg-slate-950" : "min-h-screen"}>
       <section className={isModern ? "relative z-10 pb-12 md:pb-16" : "relative pt-10 pb-12 md:pt-14 md:pb-16"}>
         {!isModern && (
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary/0 via-primary to-primary/0" />
@@ -584,7 +606,7 @@ function BookingContent() {
                       value={form.name}
                       onChange={(e) => updateField("name", e.target.value)}
                       className={inputClass("name")}
-                    />
+                  />
                   </div>
                   {errors.name && <p className={errorClass}><AlertCircle className="w-3 h-3 shrink-0" />{errors.name}</p>}
                 </div>
@@ -625,15 +647,7 @@ function BookingContent() {
                       placeholder="Tuliskan alamat lengkap atau patokan jalan..."
                       value={form.address}
                       onChange={(e) => updateField("address", e.target.value)}
-                      className={`w-full rounded-xl transition-all duration-200 outline-none resize-none ${
-                        isModern
-                          ? `bg-surface border ${
-                              errors.address ? "border-secondary" : "border-border focus:border-primary/40 focus:shadow-[0_0_12px_rgba(59,130,246,0.1)]"
-                            } pl-11 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted/50`
-                          : `bg-surface border-2 ${
-                              errors.address ? "border-accent" : "border-border focus:border-primary/40"
-                            } pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-muted/50`
-                      }`}
+                      className={textareaClass("address")}
                     />
                   </div>
                   {errors.address && <p className={errorClass}><AlertCircle className="w-3 h-3 shrink-0" />{errors.address}</p>}
@@ -664,7 +678,7 @@ function BookingContent() {
                       id="booking-brand"
                       value={form.brand}
                       onChange={(e) => updateField("brand", e.target.value as Brand | "")}
-                      className={`${inputClass("brand")} appearance-none cursor-pointer`}
+                      className={selectClass("brand")}
                     >
                       <option value="">-- Pilih Merek --</option>
                       {brands.map((b) => (
@@ -687,7 +701,7 @@ function BookingContent() {
                       value={form.transmission}
                       onChange={(e) => updateField("transmission", e.target.value as Transmission | "")}
                       disabled={!form.brand}
-                      className={`${inputClass("transmission")} appearance-none cursor-pointer disabled:opacity-50`}
+                      className={selectClass("transmission")}
                     >
                       <option value="">-- Pilih Transmisi --</option>
                       {filteredTransmissions.map((t) => (
@@ -710,7 +724,7 @@ function BookingContent() {
                       value={form.motorcycleId}
                       onChange={(e) => updateField("motorcycleId", e.target.value)}
                       disabled={!form.transmission}
-                      className={`${inputClass("motorcycleId")} appearance-none cursor-pointer disabled:opacity-50`}
+                      className={selectClass("motorcycleId")}
                     >
                       <option value="">-- Pilih Model --</option>
                       {filteredMotorcycles.map((m) => (
@@ -782,6 +796,19 @@ function BookingContent() {
                   })}
                 </div>
                 {errors.selectedServices && <p className={errorClass}><AlertCircle className="w-3 h-3 shrink-0" />{errors.selectedServices}</p>}
+              </div>
+
+              {/* Kalkulator Transparansi Estimasi Servis */}
+              <div className="mt-6">
+                <ServiceCalculator
+                  selectedServiceIds={form.selectedServices}
+                  sparepartPrice={sparepartFromURL ? sparepartFromURL.price : 0}
+                  sparepartInstallFee={
+                    sparepartFromURL && form.sparepartInstallOption === "install"
+                      ? INSTALL_FEE
+                      : 0
+                  }
+                />
               </div>
             </motion.div>
 
@@ -944,7 +971,7 @@ function BookingContent() {
                       id="booking-urgency"
                       value={form.urgency}
                       onChange={(e) => updateField("urgency", e.target.value as UrgencyLevel)}
-                      className={`${inputClass("urgency")} appearance-none cursor-pointer`}
+                      className={selectClass("urgency")}
                     >
                       <option value="">-- Pilih Urgensi --</option>
                       <option value="santai">🟢 Santai / Ditinggal</option>
@@ -971,11 +998,7 @@ function BookingContent() {
                     placeholder="Jelaskan keluhan motor atau catatan khusus..."
                     value={form.notes}
                     onChange={(e) => updateField("notes", e.target.value)}
-                    className={`w-full rounded-xl transition-all duration-200 outline-none resize-none ${
-                      isModern
-                        ? "bg-surface border border-border focus:border-primary/40 focus:shadow-[0_0_12px_rgba(59,130,246,0.1)] pl-11 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted/50"
-                        : "bg-surface border-2 border-border focus:border-primary/40 pl-12 pr-4 py-3.5 text-base text-foreground placeholder:text-muted/50"
-                    }`}
+                    className={textareaClass()}
                   />
                 </div>
               </div>
@@ -1072,7 +1095,7 @@ function OrderSummaryReceipt({
           rounded-2xl p-6 text-center
           ${
             isModern
-              ? "bg-white/[0.03] border border-white/[0.06] backdrop-blur-xl"
+              ? "holographic-panel"
               : "bg-white border-2 border-dashed border-gray-300"
           }
         `}
@@ -1106,7 +1129,7 @@ function OrderSummaryReceipt({
         rounded-2xl overflow-hidden
         ${
           isModern
-            ? "bg-white/[0.03] border border-white/[0.06] backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
+            ? "holographic-panel"
             : "bg-white border-2 border-gray-800 shadow-lg"
         }
       `}
@@ -1180,9 +1203,9 @@ function OrderSummaryReceipt({
                 isModern ? "text-xs text-muted" : "text-sm text-gray-500"
               }
             >
-              {selectedMotorcycle.transmission === "matic"
+              {selectedMotorcycle.transmission === "Matic"
                 ? "Matic"
-                : selectedMotorcycle.transmission === "manual"
+                : selectedMotorcycle.transmission === "Manual"
                 ? "Manual"
                 : "Kopling"}
             </p>
@@ -1501,15 +1524,21 @@ function OrderSummaryReceipt({
           >
             Total Estimasi Biaya
           </span>
-          <span
-            className={`font-display font-extrabold ${
-              isModern
-                ? "text-xl gradient-text"
-                : "text-2xl text-blue-700"
-            }`}
-          >
-            {formatRupiah(totalCost)}
-          </span>
+          {isModern ? (
+            <motion.span
+              key={totalCost}
+              initial={{ scale: 1.12, opacity: 0.7 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 300, damping: 15 }}
+              className="font-display font-extrabold text-xl gradient-text price-pulse"
+            >
+              {formatRupiah(totalCost)}
+            </motion.span>
+          ) : (
+            <span className="font-display font-extrabold text-2xl text-blue-700">
+              {formatRupiah(totalCost)}
+            </span>
+          )}
         </div>
 
         {/* Catatan kecil */}
@@ -1587,7 +1616,7 @@ function TicketView({
             inline-flex w-20 h-20 rounded-full items-center justify-center mb-4
             ${
               isModern
-                ? "bg-accent/10 border border-accent/20"
+                ? "bg-accent/10 border border-accent/20 shadow-[0_0_30px_rgba(6,182,212,0.25)]"
                 : "bg-green-50 border-4 border-green-200"
             }
           `}
@@ -1647,10 +1676,11 @@ function TicketView({
                     transition={{ duration: 0.4, type: "spring" }}
                     className={`
                       w-10 h-10 rounded-full flex items-center justify-center shrink-0 z-10 transition-all duration-500
+                      ${isActive && isModern ? "status-glow-active" : ""}
                       ${
                         isActive
                           ? isModern
-                            ? "bg-primary/20 border-2 border-primary shadow-[0_0_15px_rgba(59,130,246,0.3)]"
+                            ? "bg-primary/20 border-2 border-primary shadow-[0_0_20px_rgba(59,130,246,0.4)]"
                             : "bg-primary/15 border-3 border-primary shadow-md"
                           : isCompleted
                             ? isModern
@@ -1692,11 +1722,15 @@ function TicketView({
                     </p>
                     {isActive && (
                       <motion.span
-                        initial={{ opacity: 0, scale: 0.8 }}
+                        initial={{ opacity: 0, scale: 0.6 }}
                         animate={{ opacity: 1, scale: 1 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 18 }}
                         className={`
-                          px-2 py-0.5 rounded-full font-semibold
-                          ${isModern ? "text-[10px] bg-primary/15 text-primary border border-primary/20" : "text-[11px] bg-primary-light text-primary border border-primary/20 font-bold"}
+                          px-2.5 py-0.5 rounded-full font-semibold
+                          ${isModern
+                            ? "text-[10px] bg-primary/15 text-primary border border-primary/20 shadow-[0_0_12px_rgba(59,130,246,0.2)]"
+                            : "text-[11px] bg-primary-light text-primary border border-primary/20 font-bold"
+                          }
                         `}
                       >
                         Saat Ini
@@ -1715,7 +1749,7 @@ function TicketView({
         {/* Estimasi Waktu */}
         <div className={`
           mt-4 rounded-xl p-4 flex items-center gap-3
-          ${isModern ? "bg-surface border border-border" : "bg-surface-hover border-2 border-border"}
+          ${isModern ? "bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm" : "bg-surface-hover border-2 border-border"}
         `}>
           <Clock className={isModern ? "w-5 h-5 text-primary shrink-0" : "w-6 h-6 text-primary shrink-0"} />
           <div>
@@ -1804,6 +1838,50 @@ function TicketView({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* ── WhatsApp Instant Confirmation Action ── */}
+      <div className={`p-5 rounded-2xl border-2 transition-all ${
+        isModern
+          ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-100 shadow-[0_0_25px_rgba(16,185,129,0.15)]"
+          : "bg-emerald-50 border-emerald-400 text-emerald-950 shadow-md"
+      }`}>
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+            <Send className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="font-display font-extrabold text-base">
+              Konfirmasi Booking ke WhatsApp Bengkel
+            </h4>
+            <p className="text-xs opacity-80">
+              Kirimkan bukti tiket ini langsung ke WhatsApp Bengkel Bintang Uli Motor untuk respon dan persiapan mekanik lebih cepat!
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const bengkelPhone = process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || "6281234567890";
+            const serviceNames = selectedServices.map((s) => s.name).join(", ");
+            const waText = `Halo Bengkel Bintang Uli Motor, saya sudah booking service online di website:
+• *No. Tiket:* ${ticket.ticketId}
+• *Nama:* ${ticket.formData.name}
+• *No. HP:* ${ticket.formData.whatsapp}
+• *Motor:* ${ticket.motorcycleName}
+• *Layanan:* ${serviceNames || "Belum dipilih"}
+• *Tanggal:* ${ticket.formData.date}
+• *Metode:* ${methodLabels[ticket.formData.handlingMethod] || ticket.formData.handlingMethod}
+• *Estimasi Total:* ${formatRupiah(totalPrice)}
+
+Mohon konfirmasi ketersediaan slotnya ya. Terima kasih!`;
+            window.open(`https://wa.me/${bengkelPhone}?text=${encodeURIComponent(waText)}`, "_blank");
+          }}
+          className="w-full mt-3 py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm md:text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer active:scale-98"
+        >
+          <Send className="w-4 h-4" />
+          Kirim Bukti Booking ke WhatsApp Bengkel Sekarang
+        </button>
       </div>
 
       {/* ── Simulation Controls ── */}

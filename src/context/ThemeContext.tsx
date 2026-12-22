@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext } from "react";
 
-type ThemeMode = "klasik" | "modern";
+type ThemeMode = "klasik";
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -13,47 +13,16 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const STORAGE_KEY = "bintang-uli-theme";
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("klasik");
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  // Load saved theme from localStorage on mount
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-      if (saved === "klasik" || saved === "modern") {
-        setThemeState(saved);
-      }
-    } catch {
-      // localStorage not available (SSR, privacy mode, etc.)
-    }
-    setIsLoaded(true);
-  }, []);
-
-  // Sync theme to <html> data attribute and localStorage
-  useEffect(() => {
-    if (!isLoaded) return;
-
-    document.documentElement.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Silently fail if localStorage is unavailable
-    }
-  }, [theme, isLoaded]);
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === "klasik" ? "modern" : "klasik"));
-  }, []);
-
-  const setTheme = useCallback((mode: ThemeMode) => {
-    setThemeState(mode);
-  }, []);
-
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme, isLoaded }}>
+    <ThemeContext.Provider
+      value={{
+        theme: "klasik",
+        toggleTheme: () => {},
+        setTheme: () => {},
+        isLoaded: true,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

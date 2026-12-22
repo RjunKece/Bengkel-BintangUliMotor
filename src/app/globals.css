@@ -8,7 +8,7 @@
   --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-outfit), var(--font-inter), sans-serif;
 
-  /* Color palette — shared (resolved via data-theme) */
+  /* Color palette — Classic Mode */
   --color-background: var(--bg);
   --color-foreground: var(--fg);
   --color-primary: var(--primary);
@@ -23,17 +23,15 @@
   --color-accent-glow: var(--accent-glow);
   --color-nav-bg: var(--nav-bg);
   --color-nav-border: var(--nav-border);
-  --color-switch-bg: var(--switch-bg);
-  --color-switch-knob: var(--switch-knob);
 }
 
 /* ============================================
-   THEME: KLASIK (Mode Sederhana)
+   CLASSIC THEME — The Only Theme
    Clean, high-contrast, large typography.
    Warm earthy palette — trust & readability.
+   Gold/black premium automotive workshop.
    ============================================ */
-:root,
-[data-theme="klasik"] {
+:root {
   --bg: #FAFAF8;
   --fg: #1A1A1A;
   --primary: #B8860B;
@@ -48,38 +46,9 @@
   --accent-glow: rgba(196, 88, 26, 0.15);
   --nav-bg: #FFFFFF;
   --nav-border: #E8DFC8;
-  --switch-bg: #E8DFC8;
-  --switch-knob: #B8860B;
 
-  --base-font-size: 18px;
-  --nav-height: 80px;
-}
-
-/* ============================================
-   THEME: MODERN (Premium Automotive Tech)
-   Inspired by: Adobe, Stripe, Linear, Vercel
-   Deep navy + Electric Blue + Amber Orange
-   ============================================ */
-[data-theme="modern"] {
-  --bg: #030712;
-  --fg: #E2E8F0;
-  --primary: #3B82F6;
-  --primary-hover: #2563EB;
-  --primary-light: rgba(59, 130, 246, 0.08);
-  --secondary: #F97316;
-  --surface: #0F172A;
-  --surface-hover: #1E293B;
-  --border-color: rgba(59, 130, 246, 0.12);
-  --muted: #64748B;
-  --accent: #06B6D4;
-  --accent-glow: rgba(6, 182, 212, 0.2);
-  --nav-bg: rgba(3, 7, 18, 0.8);
-  --nav-border: rgba(59, 130, 246, 0.08);
-  --switch-bg: #1E293B;
-  --switch-knob: #3B82F6;
-
-  --base-font-size: 16px;
-  --nav-height: 80px;
+  --base-font-size: 17px;
+  --nav-height: 72px;
 }
 
 /* ============================================
@@ -90,7 +59,7 @@
 }
 
 html {
-  font-size: var(--base-font-size, 16px);
+  font-size: var(--base-font-size, 17px);
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -103,12 +72,10 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-              color 0.4s ease;
 }
 
 /* ============================================
-   SCROLLBAR — adapts to theme
+   SCROLLBAR
    ============================================ */
 ::-webkit-scrollbar {
   width: 8px;
@@ -128,215 +95,297 @@ body {
 }
 
 /* ============================================
-   MODERN: GLASSMORPHISM
+   CLASSIC GLASS
    ============================================ */
-[data-theme="modern"] .glass {
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  border: 1px solid rgba(59, 130, 246, 0.08);
-}
-
-/* ============================================
-   MODERN: AURORA / MESH GRADIENT BACKGROUND
-   Animated multi-layer radial gradients
-   ============================================ */
-[data-theme="modern"] .aurora-bg {
-  position: relative;
-}
-
-[data-theme="modern"] .aurora-bg::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% -30%, rgba(59, 130, 246, 0.22), transparent 70%),
-    radial-gradient(ellipse 50% 50% at 90% 30%, rgba(6, 182, 212, 0.12), transparent 60%),
-    radial-gradient(ellipse 40% 60% at 10% 70%, rgba(249, 115, 22, 0.08), transparent 60%),
-    radial-gradient(ellipse 60% 40% at 60% 90%, rgba(59, 130, 246, 0.06), transparent 50%);
-  animation: aurora-shift 12s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-@keyframes aurora-shift {
-  0% {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.05) translateY(-15px);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1) translateY(5px);
-    opacity: 1;
-  }
-}
-
-/* ============================================
-   MODERN: DOT GRID PATTERN
-   Subtle matrix of dots as background overlay
-   ============================================ */
-[data-theme="modern"] .dot-grid::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background-image: radial-gradient(circle, rgba(59, 130, 246, 0.12) 1px, transparent 1px);
-  background-size: 28px 28px;
-  pointer-events: none;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 80%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 80%);
-}
-
-/* ============================================
-   MODERN: GRADIENT TEXT
-   Blue → Cyan gradient for headlines
-   ============================================ */
-[data-theme="modern"] .gradient-text {
-  background: linear-gradient(135deg, #3B82F6 0%, #06B6D4 60%, #38BDF8 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Orange variant */
-[data-theme="modern"] .gradient-text-warm {
-  background: linear-gradient(135deg, #F97316 0%, #FBBF24 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* ============================================
-   MODERN: GLOW EFFECTS
-   ============================================ */
-[data-theme="modern"] .glow-blue {
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.25), 0 0 60px rgba(59, 130, 246, 0.08);
-}
-
-[data-theme="modern"] .glow-blue-sm {
-  box-shadow: 0 0 12px rgba(59, 130, 246, 0.2);
-}
-
-[data-theme="modern"] .glow-orange {
-  box-shadow: 0 0 20px rgba(249, 115, 22, 0.2), 0 0 50px rgba(249, 115, 22, 0.06);
-}
-
-[data-theme="modern"] .glow-text {
-  text-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
-}
-
-/* ============================================
-   MODERN: SHIMMER BUTTON
-   Animated light sweep on CTA buttons
-   ============================================ */
-@keyframes shimmer-sweep {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-[data-theme="modern"] .shimmer-btn {
-  position: relative;
-  overflow: hidden;
-}
-
-[data-theme="modern"] .shimmer-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 25%,
-    rgba(255, 255, 255, 0.08) 45%,
-    rgba(255, 255, 255, 0.15) 50%,
-    rgba(255, 255, 255, 0.08) 55%,
-    transparent 75%
-  );
-  animation: shimmer-sweep 4s ease-in-out infinite;
-  pointer-events: none;
-}
-
-/* ============================================
-   MODERN: GLASS CARD
-   Premium card with glass + gradient border
-   ============================================ */
-[data-theme="modern"] .glass-card {
-  background: linear-gradient(
-    135deg,
-    rgba(15, 23, 42, 0.7) 0%,
-    rgba(15, 23, 42, 0.4) 100%
-  );
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(59, 130, 246, 0.1);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
-}
-
-[data-theme="modern"] .glass-card:hover {
-  border-color: rgba(59, 130, 246, 0.25);
-  box-shadow: 0 8px 32px rgba(59, 130, 246, 0.08), 0 0 0 1px rgba(59, 130, 246, 0.05);
-  transform: translateY(-2px);
-}
-
-/* Gradient border variant (uses a pseudo-element for the gradient) */
-[data-theme="modern"] .gradient-border {
-  position: relative;
-}
-
-[data-theme="modern"] .gradient-border::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.3), transparent 40%, rgba(6, 182, 212, 0.2));
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-  opacity: 0.6;
-}
-
-[data-theme="modern"] .gradient-border:hover::before {
-  opacity: 1;
-}
-
-/* ============================================
-   MODERN: NAVBAR GRADIENT LINE
-   Animated gradient bottom border
-   ============================================ */
-[data-theme="modern"] .nav-gradient-line {
-  position: relative;
-}
-
-[data-theme="modern"] .nav-gradient-line::after {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(59, 130, 246, 0.4) 25%,
-    rgba(6, 182, 212, 0.3) 50%,
-    rgba(249, 115, 22, 0.2) 75%,
-    transparent 100%
-  );
-}
-
-/* ============================================
-   KLASIK THEME EXTRAS — warm, trustworthy
-   ============================================ */
-[data-theme="klasik"] .glass {
+.glass {
   background: rgba(255, 255, 255, 0.95);
   border: 1px solid var(--border-color);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* ============================================
+   CLASSIC CARD
+   Consistent card style across the site
+   ============================================ */
+.classic-card {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.classic-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 16px rgba(184, 134, 11, 0.08);
+}
+
+/* ============================================
+   CLASSIC BUTTON VARIANTS
+   ============================================ */
+.btn-primary {
+  background: var(--primary);
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0.625rem 1.5rem;
+  border-radius: 8px;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+  box-shadow: 0 2px 8px rgba(184, 134, 11, 0.25);
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 500;
+  padding: 0.625rem 1.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: var(--surface-hover);
+  border-color: var(--primary);
+}
+
+.btn-outline-gold {
+  background: transparent;
+  color: var(--primary);
+  font-weight: 600;
+  padding: 0.625rem 1.5rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-outline-gold:hover {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.btn-danger {
+  background: #DC2626;
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0.625rem 1.5rem;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-danger:hover {
+  background: #B91C1C;
+}
+
+/* ============================================
+   CLASSIC INPUT
+   ============================================ */
+.classic-input {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.625rem 1rem;
+  color: var(--fg);
+  font-size: 0.9375rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  outline: none;
+}
+
+.classic-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(184, 134, 11, 0.12);
+}
+
+.classic-input::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.classic-select {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.625rem 1rem;
+  color: var(--fg);
+  font-size: 0.9375rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.classic-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(184, 134, 11, 0.12);
+}
+
+.classic-textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.625rem 1rem;
+  color: var(--fg);
+  font-size: 0.9375rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  outline: none;
+  resize: vertical;
+}
+
+.classic-textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(184, 134, 11, 0.12);
+}
+
+/* ============================================
+   STATUS BADGES
+   ============================================ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.badge-gold {
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid rgba(184, 134, 11, 0.2);
+}
+
+.badge-green {
+  background: #F0FDF4;
+  color: #15803D;
+  border: 1px solid rgba(21, 128, 61, 0.2);
+}
+
+.badge-red {
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+}
+
+.badge-blue {
+  background: #EFF6FF;
+  color: #2563EB;
+  border: 1px solid rgba(37, 99, 235, 0.2);
+}
+
+.badge-orange {
+  background: #FFF7ED;
+  color: #EA580C;
+  border: 1px solid rgba(234, 88, 12, 0.2);
+}
+
+.badge-gray {
+  background: #F5F2ED;
+  color: var(--muted);
+  border: 1px solid var(--border-color);
+}
+
+/* ============================================
+   DROPDOWN MENU
+   ============================================ */
+.dropdown-menu {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  color: var(--fg);
+  transition: background-color 0.15s ease;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.dropdown-item:hover {
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+
+.dropdown-divider {
+  border-top: 1px solid var(--border-color);
+  margin: 0.25rem 0;
+}
+
+/* ============================================
+   STAT CARD (Dashboard)
+   ============================================ */
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 1.25rem;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--primary);
+}
+
+.stat-card-alert {
+  border-color: rgba(220, 38, 38, 0.3);
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.06);
+}
+
+/* ============================================
+   TABLE
+   ============================================ */
+.classic-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.classic-table th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  background: var(--surface-hover);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.classic-table td {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: var(--fg);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.classic-table tr:hover td {
+  background: var(--surface-hover);
 }
 
 /* ============================================
@@ -354,4 +403,185 @@ body {
 ::selection {
   background: var(--primary);
   color: #FFFFFF;
+}
+
+/* ============================================
+   SCROLLBAR UTILITY — Hide scrollbar
+   ============================================ */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================
+   DASHBOARD NAV (Worker/Admin)
+   Warm amber/yellow active state
+   ============================================ */
+.dash-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  border-radius: 8px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+  white-space: nowrap;
+  text-decoration: none;
+  position: relative;
+}
+
+.dash-nav-item:hover {
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.dash-nav-item.active {
+  color: #92400e;
+  background: #fef3c7;
+  font-weight: 600;
+}
+
+.dash-nav-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 4px;
+  right: 4px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: #f59e0b;
+}
+
+/* ============================================
+   MODAL OVERLAY
+   ============================================ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-card {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  max-width: 28rem;
+  width: 100%;
+  padding: 2rem;
+}
+
+/* ============================================
+   RESPONSIVE UTILITIES
+   ============================================ */
+@media (max-width: 768px) {
+  :root {
+    --nav-height: 64px;
+    --base-font-size: 16px;
+  }
+}
+
+/* ============================================
+   LIQUID BACKGROUND — Cursor-following
+   gradient blobs. Purely decorative.
+   ============================================ */
+.liquid-bg-container {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.liquid-blob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  filter: blur(70px);
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Reduce blur on mobile for better performance */
+@media (max-width: 768px) {
+  .liquid-blob {
+    filter: blur(50px);
+    opacity: 0.8;
+  }
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .liquid-blob {
+    display: none;
+  }
+}
+
+/* ============================================
+   HERO GOLD TEXT — Animated shimmer on gold
+   ============================================ */
+.hero-gold-text {
+  color: var(--primary);
+  position: relative;
+  display: inline-block;
+  background: linear-gradient(
+    105deg,
+    #B8860B 0%,
+    #D4A017 25%,
+    #E8C547 50%,
+    #D4A017 75%,
+    #B8860B 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: goldShimmer 4s ease-in-out infinite;
+}
+
+@keyframes goldShimmer {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* ============================================
+   PRINTABLE NOTA PDF — Hide chrome outside #printable-nota
+   ============================================ */
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-nota,
+  #printable-nota * {
+    visibility: visible !important;
+  }
+  #printable-nota {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
 }

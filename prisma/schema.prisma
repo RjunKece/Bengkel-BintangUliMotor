@@ -1,0 +1,365 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String   @unique // Used for WhatsApp and Login
+  email     String?  @unique
+  password  String
+  role      String   @default("buyer") // "buyer", "cashier", "admin"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile             Profile?
+  orders              Order[]
+  bookingsAsCustomer  Booking[] @relation("CustomerBookings")
+  bookingsAsWorker    Booking[] @relation("WorkerAssignments")
+  workLogs            WorkLog[]
+  reportsSubmitted    Report[]  @relation("WorkerReports")
+  reportsReviewed     Report[]  @relation("AdminReviews")
+  notifications       Notification[]
+  inventoryMovements  InventoryMovement[]
+  purchasePlans       PurchasePlan[]
+  feedbacksSubmitted    CustomerFeedback[]        @relation("CustomerFeedbacks")
+  feedbacksReplied      CustomerFeedback[]        @relation("AdminFeedbackReplies")
+  stockReportsSent      StockReport[]             @relation("CashierStockReports")
+  stockReportsReviewed  StockReport[]             @relation("AdminStockReviews")
+  performanceAsWorker   WorkerPerformanceReport[] @relation("PerformanceWorker")
+  performanceAsCashier  WorkerPerformanceReport[] @relation("PerformanceCashier")
+}
+
+model Profile {
+  id      String  @id @default(cuid())
+  userId  String  @unique
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address String?
+  avatar  String?
+}
+
+model Brand {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  transmissions Transmission[]
+  motorcycles   Motorcycle[]
+}
+
+model Transmission {
+  id          String       @id @default(cuid())
+  name        String       @unique // e.g., "Automatic", "Manual"
+  brands      Brand[]      
+  motorcycles Motorcycle[]
+}
+
+model Motorcycle {
+  id             String       @id @default(cuid())
+  name           String
+  brandId        String
+  brand          Brand        @relation(fields: [brandId], references: [id])
+  transmissionId String
+  transmission   Transmission @relation(fields: [transmissionId], references: [id])
+  
+  spareparts     Product[]    @relation("ProductCompatibility")
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  id                    String    @id @default(cuid())
+  name                  String
+  description           String?
+  price                 Float
+  stock                 Int       @default(0)
+  minimumStock          Int       @default(5)
+  sku                   String?   @unique
+  imageUrl              String?
+  isActive              Boolean   @default(true)
+  stockInspectionStatus String    @default("uninspected") // uninspected, ordered, left_empty, checked_ok
+  orderedQuantity       Int       @default(0)
+  lastInspectedAt       DateTime?
+  
+  categoryId    String
+  category      Category @relation(fields: [categoryId], references: [id])
+  
+  compatibleMotorcycles Motorcycle[] @relation("ProductCompatibility")
+  inventoryMovements    InventoryMovement[]
+  orderItems            OrderItem[]
+  stockReports          StockReport[]
+  purchasePlanItems     PurchasePlanItem[]
+}
+
+model InventoryMovement {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  previousStock Int
+  change        Int
+  currentStock  Int
+  type          String   // purchase, sale, service_usage, manual_adjustment, damaged, return
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  createdAt     DateTime @default(now())
+}
+
+model Booking {
+  id            String   @id @default(cuid())
+  customerId    String?
+  customer      User?    @relation("CustomerBookings", fields: [customerId], references: [id])
+  customerName  String
+  customerPhone String
+  vehicle       String
+  date          DateTime
+  time          String
+  serviceType   String
+  complaint     String?
+  notes         String?
+  status        String   @default("requested") // requested, confirmed, in_progress, completed, cancelled
+  
+  workerId      String?
+  worker        User?    @relation("WorkerAssignments", fields: [workerId], references: [id])
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  workLogs      WorkLog[]
+}
+
+model Order {
+  id             String   @id @default(cuid())
+  receiptNumber  String?  @unique
+  customerId     String?
+  customer       User?    @relation(fields: [customerId], references: [id])
+  customerName   String?
+  customerPhone  String?
+  vehicleInfo    String?
+  motorCondition String?
+  mechanicName   String?
+  paymentMethod  String   @default("Tunai")
+  paidAmount     Float?
+  changeAmount   Float?
+  receiptDetails String?  // JSON snapshot: items, services, installFeePercent, difficultyLevel, adjustments, totals
+  status         String   @default("pending") // pending, confirmed, processing, ready, completed, cancelled
+  total          Float
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  items          OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice Float
+}
+
+model WorkLog {
+  id             String   @id @default(cuid())
+  workerId       String
+  worker         User     @relation(fields: [workerId], references: [id])
+  bookingId      String?
+  booking        Booking? @relation(fields: [bookingId], references: [id])
+  
+  date           DateTime
+  workType       String
+  customerName   String?
+  vehicleName    String?
+  description    String
+  partsUsed      String?
+  duration       Int?     // in minutes
+  notes          String?
+  source         String   // "online", "offline"
+  status         String   @default("draft") // draft, submitted, validated, rejected
+  rejectReason   String?
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Report {
+  id            String   @id @default(cuid())
+  workerId      String
+  worker        User     @relation("WorkerReports", fields: [workerId], references: [id])
+  category      String
+  title         String
+  description   String
+  priority      String   // low, medium, high, urgent
+  attachmentUrl String?
+  status        String   @default("new") // new, reviewing, in_progress, resolved, rejected
+  
+  reviewerId    String?
+  reviewer      User?    @relation("AdminReviews", fields: [reviewerId], references: [id])
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  recipientId String
+  recipient   User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type        String
+  title       String
+  message     String
+  readAt      DateTime?
+  targetUrl   String?
+  priority    String   @default("normal")
+  createdAt   DateTime @default(now())
+}
+
+model PurchasePlan {
+  id             String    @id @default(cuid())
+  adminId        String
+  admin          User      @relation(fields: [adminId], references: [id])
+  batchCode      String?
+  date           DateTime
+  supplier       String?
+  status         String    @default("planned") // planned, ordered, received, cancelled
+  priority       String    @default("normal")
+  totalEstimated Float?
+  notes          String?
+  receivedAt     DateTime?
+  
+  items          PurchasePlanItem[]
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model PurchasePlanItem {
+  id               String       @id @default(cuid())
+  planId           String
+  plan             PurchasePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  productId        String?
+  product          Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name             String
+  quantity         Int
+  receivedQuantity Int?
+  estimatedPrice   Float?
+  type             String       // admin_purchase, supplier_order, worker_request
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String
+  details   String
+  createdAt DateTime @default(now())
+}
+
+model CustomerFeedback {
+  id            String    @id @default(cuid())
+  customerId    String?
+  customer      User?     @relation("CustomerFeedbacks", fields: [customerId], references: [id], onDelete: SetNull)
+  customerName  String
+  customerPhone String?
+  category      String    // Pelayanan Bengkel, Kualitas Servis, Ketersediaan Onderdil, Masukan Website
+  rating        Int       @default(5)
+  message       String
+  status        String    @default("new") // new, read, replied
+  adminReply    String?
+  repliedById   String?
+  repliedBy     User?     @relation("AdminFeedbackReplies", fields: [repliedById], references: [id], onDelete: SetNull)
+  repliedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model StockReport {
+  id             String    @id @default(cuid())
+  productId      String
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cashierId      String
+  cashier        User      @relation("CashierStockReports", fields: [cashierId], references: [id])
+  reportedStatus String    // empty, low, available
+  reportedStock  Int
+  notes          String?
+  status         String    @default("pending") // pending, confirmed, rejected
+  reviewedById   String?
+  reviewer       User?     @relation("AdminStockReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
+  adminNote      String?
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model WorkshopEmployee {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  specialty String?  @default("Mekanik Bengkel")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WeeklyPayrollLedger {
+  id               String                    @id @default(cuid())
+  workerName       String
+  weekKey          String                    // Monday YYYY-MM-DD of the week
+  weekStart        DateTime
+  weekEnd          DateTime
+  baseWeeklySalary Float                     @default(0)
+  adminAdjustment  Float                     @default(0)
+  adjustmentNote   String?
+  status           String                    @default("open") // open, paid (locked once ACC)
+  approvedById     String?
+  approvedByName   String?
+  approvedAt       DateTime?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  entries          WorkerPerformanceReport[]
+
+  @@unique([workerName, weekKey])
+}
+
+model WorkerPerformanceReport {
+  id               String               @id @default(cuid())
+  ledgerId         String?
+  ledger           WeeklyPayrollLedger? @relation(fields: [ledgerId], references: [id], onDelete: Cascade)
+  workerId         String?
+  worker           User?                @relation("PerformanceWorker", fields: [workerId], references: [id], onDelete: SetNull)
+  workerName       String               @default("Mekanik Bengkel")
+  cashierId        String
+  cashier          User                 @relation("PerformanceCashier", fields: [cashierId], references: [id])
+  periodDate       DateTime
+  shiftLabel       String               @default("Harian")
+  attendanceStatus String               @default("hadir") // hadir, terlambat, izin, alpha
+  workTitle        String?
+  vehicleNote      String?
+  serviceSeverity  String               @default("ringan") // ringan, sedang, sulit
+  adminServiceFee  Float                @default(0)
+  feeStatus        String               @default("pending") // pending (menunggu admin), priced (sudah ditentukan admin)
+  tasksCompleted   Int                  @default(1)
+  itemsCount       Int                  @default(0)
+  partsTotal       Float                @default(0)
+  installFeeTotal  Float                @default(0)
+  serviceFeeTotal  Float                @default(0)
+  dailyPayTotal    Float                @default(0)
+  adminDailyAdj    Float                @default(0)
+  adminDailyNote   String?
+  entriesJson      String?
+  totalMinutes     Int?
+  qualityScore     Int                  @default(5) // 1 - 5
+  summary          String
+  cashierNote      String?
+  adminReviewed    Boolean              @default(false)
+  adminNote        String?
+  reviewedAt       DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+}

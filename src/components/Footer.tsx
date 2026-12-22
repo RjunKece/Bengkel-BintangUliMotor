@@ -14,7 +14,6 @@ import {
   Facebook,
   ChevronRight,
 } from "lucide-react";
-import { useTheme } from "@/context/ThemeContext";
 
 /* ─── Data ────────────────────────────────── */
 const quickLinks = [
@@ -33,30 +32,15 @@ const services = [
 ];
 
 /* ═══════════════════════════════════════════
-   FOOTER COMPONENT
+   FOOTER COMPONENT — Classic Mode Only
    ═══════════════════════════════════════════ */
 export default function Footer() {
-  const { theme } = useTheme();
-  const isModern = theme === "modern";
   const year = new Date().getFullYear();
 
   return (
-    <footer
-      className={`
-        relative
-        ${
-          isModern
-            ? "bg-background border-t border-border"
-            : "bg-surface border-t-2 border-border"
-        }
-      `}
-    >
+    <footer className="relative bg-surface border-t-2 border-border">
       {/* Top accent line */}
-      {isModern ? (
-        <div className="h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
-      ) : (
-        <div className="h-1 bg-gradient-to-r from-primary/0 via-primary to-primary/0" />
-      )}
+      <div className="h-1 bg-gradient-to-r from-primary/0 via-primary to-primary/0" />
 
       {/* Main footer grid */}
       <div className="max-w-7xl mx-auto px-6 md:px-10 lg:px-16 pt-12 pb-8 md:pt-16 md:pb-10">
@@ -64,44 +48,19 @@ export default function Footer() {
           {/* ── Col 1: Brand ─────────────── */}
           <div className="lg:col-span-1">
             <Link href="/" className="flex items-center gap-2.5 group mb-5">
-              <div
-                className={`
-                  flex items-center justify-center rounded-xl
-                  ${
-                    isModern
-                      ? "w-10 h-10 bg-primary/15 border border-primary/30"
-                      : "w-11 h-11 bg-primary-light border-2 border-primary/30"
-                  }
-                `}
-              >
-                <Wrench
-                  className={`${
-                    isModern ? "w-5 h-5 text-primary" : "w-5 h-5 text-primary"
-                  }`}
-                />
+              <div className="flex items-center justify-center rounded-xl w-11 h-11 bg-primary-light border-2 border-primary/30">
+                <Wrench className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <span
-                  className={`font-display font-bold block leading-tight ${
-                    isModern ? "text-sm text-foreground" : "text-base text-foreground"
-                  }`}
-                >
+                <span className="font-display font-bold block leading-tight text-base text-foreground">
                   Bintang Uli
                 </span>
-                <span
-                  className={`font-semibold uppercase tracking-wider ${
-                    isModern ? "text-[9px] text-secondary" : "text-[10px] text-primary"
-                  }`}
-                >
+                <span className="font-semibold uppercase tracking-wider text-[10px] text-primary">
                   Motor
                 </span>
               </div>
             </Link>
-            <p
-              className={`leading-relaxed mb-6 ${
-                isModern ? "text-xs text-muted" : "text-sm text-muted"
-              }`}
-            >
+            <p className="leading-relaxed mb-6 text-sm text-muted">
               Bengkel motor terpercaya yang mengutamakan kualitas, kejujuran,
               dan kepuasan pelanggan. Melayani dengan sepenuh hati sejak 2015.
             </p>
@@ -118,16 +77,9 @@ export default function Footer() {
                   aria-label={label}
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.95 }}
-                  className={`
-                    flex items-center justify-center rounded-lg transition-colors
-                    ${
-                      isModern
-                        ? "w-9 h-9 bg-surface hover:bg-primary/15 border border-border hover:border-primary/30 text-muted hover:text-primary"
-                        : "w-10 h-10 bg-surface-hover hover:bg-primary-light border-2 border-border hover:border-primary/30 text-muted hover:text-primary"
-                    }
-                  `}
+                  className="flex items-center justify-center rounded-lg w-10 h-10 bg-surface-hover hover:bg-primary-light border-2 border-border hover:border-primary/30 text-muted hover:text-primary transition-colors"
                 >
-                  <Icon className={isModern ? "w-4 h-4" : "w-5 h-5"} />
+                  <Icon className="w-5 h-5" />
                 </motion.a>
               ))}
             </div>
@@ -135,32 +87,17 @@ export default function Footer() {
 
           {/* ── Col 2: Quick Links ────────── */}
           <div>
-            <h3
-              className={`font-display font-bold mb-4 ${
-                isModern ? "text-xs uppercase tracking-wider text-foreground" : "text-base text-foreground"
-              }`}
-            >
-              {isModern ? "Navigation" : "Navigasi"}
+            <h3 className="font-display font-bold mb-4 text-base text-foreground">
+              Navigasi
             </h3>
             <ul className="space-y-2.5">
               {quickLinks.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className={`
-                      group flex items-center gap-2 transition-colors
-                      ${
-                        isModern
-                          ? "text-xs text-muted hover:text-primary"
-                          : "text-sm text-muted hover:text-primary"
-                      }
-                    `}
+                    className="group flex items-center gap-2 transition-colors text-sm text-muted hover:text-primary"
                   >
-                    <ChevronRight
-                      className={`transition-transform group-hover:translate-x-0.5 ${
-                        isModern ? "w-3 h-3" : "w-4 h-4"
-                      }`}
-                    />
+                    <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                     {link.label}
                   </Link>
                 </li>
@@ -170,22 +107,14 @@ export default function Footer() {
 
           {/* ── Col 3: Services ───────────── */}
           <div>
-            <h3
-              className={`font-display font-bold mb-4 ${
-                isModern ? "text-xs uppercase tracking-wider text-foreground" : "text-base text-foreground"
-              }`}
-            >
-              {isModern ? "Services" : "Layanan Kami"}
+            <h3 className="font-display font-bold mb-4 text-base text-foreground">
+              Layanan Kami
             </h3>
             <ul className="space-y-2.5">
               {services.map((svc) => (
                 <li key={svc}>
-                  <span
-                    className={`flex items-center gap-2 ${
-                      isModern ? "text-xs text-muted" : "text-sm text-muted"
-                    }`}
-                  >
-                    <Cog className={isModern ? "w-3 h-3 text-primary/50" : "w-3.5 h-3.5 text-primary/50"} />
+                  <span className="flex items-center gap-2 text-sm text-muted">
+                    <Cog className="w-3.5 h-3.5 text-primary/50" />
                     {svc}
                   </span>
                 </li>
@@ -195,73 +124,58 @@ export default function Footer() {
 
           {/* ── Col 4: Contact ────────────── */}
           <div>
-            <h3
-              className={`font-display font-bold mb-4 ${
-                isModern ? "text-xs uppercase tracking-wider text-foreground" : "text-base text-foreground"
-              }`}
-            >
-              {isModern ? "Contact Us" : "Hubungi Kami"}
+            <h3 className="font-display font-bold mb-4 text-base text-foreground">
+              Lokasi & Kontak
             </h3>
             <ul className="space-y-3.5">
-              {[
-                {
-                  icon: MapPin,
-                  text: "Jl. Contoh Alamat No. 123, Kota, Indonesia",
-                },
-                { icon: Phone, text: "0812-3456-7890" },
-                { icon: Mail, text: "info@bintangulimotor.com" },
-                {
-                  icon: Clock,
-                  text: "Senin – Sabtu: 08.00 – 17.00 WIB",
-                },
-              ].map(({ icon: Icon, text }) => (
-                <li
-                  key={text}
-                  className={`flex items-start gap-2.5 ${
-                    isModern ? "text-xs text-muted" : "text-sm text-muted"
-                  }`}
+              <li className="flex items-start gap-2.5 text-sm text-muted">
+                <MapPin className="shrink-0 mt-0.5 w-4 h-4 text-primary" />
+                <div>
+                  <a
+                    href="https://maps.app.goo.gl/xMiqfe6F6VUgG3bEA"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-primary transition-colors font-medium flex items-center gap-1 group"
+                  >
+                    Bintang Uli Motor, Sumatera Utara
+                    <ChevronRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                  </a>
+                  <span className="text-[11px] text-muted/70 block">
+                    (Klik untuk buka rute di Google Maps)
+                  </span>
+                </div>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-muted">
+                <Phone className="shrink-0 mt-0.5 w-4 h-4 text-primary/60" />
+                <a
+                  href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || '6281234567890'}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary transition-colors font-mono font-medium"
                 >
-                  <Icon
-                    className={`shrink-0 mt-0.5 ${
-                      isModern ? "w-3.5 h-3.5 text-primary/60" : "w-4 h-4 text-primary/60"
-                    }`}
-                  />
-                  <span>{text}</span>
-                </li>
-              ))}
+                  0812-3456-7890 (WhatsApp Bengkel)
+                </a>
+              </li>
+              <li className="flex items-start gap-2.5 text-sm text-muted">
+                <Clock className="shrink-0 mt-0.5 w-4 h-4 text-primary/60" />
+                <div>
+                  <span className="block font-medium">Senin – Sabtu: 08.00 – 17.00 WIB</span>
+                  <span className="text-[11px] text-muted/70">Minggu Libur (Emergency SOS siap)</span>
+                </div>
+              </li>
             </ul>
           </div>
         </div>
       </div>
 
       {/* Bottom bar */}
-      <div
-        className={`
-          border-t px-6 md:px-10 lg:px-16
-          ${isModern ? "border-border" : "border-border"}
-        `}
-      >
-        <div
-          className={`
-            max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3
-            ${isModern ? "py-5" : "py-6"}
-          `}
-        >
-          <p
-            className={`${
-              isModern ? "text-[11px] text-muted/60" : "text-xs text-muted/70"
-            }`}
-          >
+      <div className="border-t border-border px-6 md:px-10 lg:px-16">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 py-6">
+          <p className="text-xs text-muted/70">
             © {year} Bengkel Bintang Uli Motor. All rights reserved.
           </p>
-          <p
-            className={`${
-              isModern ? "text-[11px] text-muted/40" : "text-xs text-muted/50"
-            }`}
-          >
-            {isModern
-              ? "Crafted with precision ⚙️"
-              : "Melayani dengan sepenuh hati ❤️"}
+          <p className="text-xs text-muted/50">
+            Melayani dengan sepenuh hati ❤️
           </p>
         </div>
       </div>
