@@ -267,12 +267,19 @@ export function getProductPricingTiers(product: {
 /**
  * Derive rich motorcycle area, function, fitment, 3-tier pricing, and aliases for any spare part / product.
  */
+export interface CompatibleMotorInput {
+  name: string;
+  brand?: { name?: string } | null;
+  transmission?: { name?: string } | null;
+  cc?: number;
+}
+
 export function getRichProductDetails(product: {
   name?: string;
   price?: number;
   category?: { name?: string } | string | null;
   description?: string | null;
-  compatibleMotorcycles?: Array<any>;
+  compatibleMotorcycles?: Array<CompatibleMotorInput>;
   aliases?: string[] | string | null;
   subCategory?: string | null;
   workshopPercent?: number | null;
@@ -298,7 +305,7 @@ export function getRichProductDetails(product: {
     "Menjaga performa, keamanan, dan keawetan komponen sepeda motor.";
   let serviceInterval = "Cek berkala setiap 4.000 km";
   let installTime = "15 – 30 menit";
-  let installDifficulty = `${pricing.effortLevel} (+${pricing.installPercent}%)`;
+  const installDifficulty = `${pricing.effortLevel} (+${pricing.installPercent}%)`;
 
   if (catLower.includes("oli") || name.includes("oli") || name.includes("pelumas")) {
     const isGardan = name.includes("gardan") || name.includes("gear");
@@ -458,7 +465,7 @@ export function getRichProductDetails(product: {
 
   let compatibleMotors: RichProductInfo["compatibleMotors"] = [];
   if (Array.isArray(product?.compatibleMotorcycles) && product.compatibleMotorcycles.length > 0) {
-    compatibleMotors = product.compatibleMotorcycles.map((m: any) => ({
+    compatibleMotors = product.compatibleMotorcycles.map((m: CompatibleMotorInput) => ({
       name: m.brand?.name ? `${m.brand.name} ${m.name}` : m.name,
       brand: m.brand?.name,
       transmission: m.transmission?.name,

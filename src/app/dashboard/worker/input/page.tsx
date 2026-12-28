@@ -208,7 +208,7 @@ function WorkerInputForm() {
             </p>
             {booking.complaint && (
               <p className="text-amber-800 dark:text-amber-300 font-medium mt-1">
-                Keluhan: "{booking.complaint}"
+                Keluhan: &ldquo;{booking.complaint}&rdquo;
               </p>
             )}
           </div>

@@ -310,8 +310,9 @@ export async function POST(req: Request) {
       order,
       whatsappUrl: buildWorkshopWhatsAppUrl(waMessage),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Order Error:', error);
-    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

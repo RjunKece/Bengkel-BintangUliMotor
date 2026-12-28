@@ -77,10 +77,6 @@ export default function ActorProfileView({
     text: string;
   } | null>(null);
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
   const fetchProfile = async () => {
     try {
       const res = await fetch("/api/auth/profile");
@@ -97,6 +93,10 @@ export default function ActorProfileView({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchProfile();
+  }, []);
 
   const handleSaveBiodata = async () => {
     setSaving(true);

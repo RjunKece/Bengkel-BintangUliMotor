@@ -393,7 +393,7 @@ export default function WorkerWorkLogsClient({ initialLogs }: WorkerWorkLogsClie
                       <span>Alasan Penolakan dari Kasir:</span>
                     </div>
                     <p className="text-red-800 dark:text-red-200 pl-5">
-                      "{log.rejectReason}"
+                      &ldquo;{log.rejectReason}&rdquo;
                     </p>
                   </div>
                 )}

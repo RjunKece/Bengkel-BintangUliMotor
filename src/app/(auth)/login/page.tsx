@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { LogIn, Wrench } from "lucide-react";
 import { clearClientWorkshopStorage } from "@/context/AuthContext";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const returnUrl = searchParams.get("returnUrl") || "";
   const [loading, setLoading] = useState(false);
@@ -41,8 +40,8 @@ function LoginForm() {
       sessionStorage.setItem("login_success", "1");
 
       window.location.replace(data.redirect || "/");
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Gagal masuk");
     } finally {
       setLoading(false);
     }

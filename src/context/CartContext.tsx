@@ -62,32 +62,30 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authLoading || typeof window === "undefined") return;
 
-    try {
-      // Always eliminate legacy unscoped cart key so logged-in items never bleed to guests
-      localStorage.removeItem(LEGACY_CART_KEY);
+    const prevUserId = prevUserIdRef.current;
+    const currentUserId = user?.userId || null;
+    const identityChanged = prevUserId !== undefined && prevUserId !== currentUserId;
+    prevUserIdRef.current = currentUserId;
 
-      const prevUserId = prevUserIdRef.current;
-      const currentUserId = user?.userId || null;
-
-      // Close drawer & reset notices whenever identity changes (login, switch account, or logout)
-      if (prevUserId !== undefined && prevUserId !== currentUserId) {
-        setIsCartOpen(false);
-        setPriceChanges([]);
-      }
-      prevUserIdRef.current = currentUserId;
-
-      const stored = localStorage.getItem(activeStorageKey);
-      if (stored) {
-        const parsed = JSON.parse(stored) as CartItem[];
-        setItems(Array.isArray(parsed) ? parsed : []);
-      } else {
+    queueMicrotask(() => {
+      try {
+        localStorage.removeItem(LEGACY_CART_KEY);
+        if (identityChanged) {
+          setIsCartOpen(false);
+          setPriceChanges([]);
+        }
+        const stored = localStorage.getItem(activeStorageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored) as CartItem[];
+          setItems(Array.isArray(parsed) ? parsed : []);
+        } else {
+          setItems([]);
+        }
+      } catch {
         setItems([]);
       }
-    } catch {
-      setItems([]);
-    }
-
-    setHydratedKey(activeStorageKey);
+      setHydratedKey(activeStorageKey);
+    });
   }, [authLoading, activeStorageKey, user?.userId]);
 
   /* ── Persist strictly to the active actor's storage key ── */
@@ -109,9 +107,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/products", { cache: "no-store" });
       if (!res.ok) return [];
-      const data = await res.json();
-      const liveMap = new Map<string, any>(
-        (data.products || []).map((p: any) => [String(p.id), p])
+      interface LiveCatalogProduct {
+        id: string;
+        name?: string;
+        takeawayPrice?: number | null;
+        inStock?: boolean;
+      }
+      const data = (await res.json()) as { products?: LiveCatalogProduct[] };
+      const liveMap = new Map<string, LiveCatalogProduct>(
+        (data.products || []).map((p) => [String(p.id), p])
       );
 
       const detectedChanges: CartPriceChangeNotice[] = [];
@@ -155,9 +159,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (hydratedKey === activeStorageKey && items.length > 0) {
-      syncPrices();
+      queueMicrotask(() => {
+        void syncPrices();
+      });
     }
-  }, [hydratedKey, activeStorageKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hydratedKey, activeStorageKey, items.length, syncPrices]);
 
   useRealtimePriceSync(() => {
     if (items.length > 0) {

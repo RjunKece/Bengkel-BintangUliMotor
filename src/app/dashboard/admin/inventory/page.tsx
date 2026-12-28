@@ -92,25 +92,6 @@ export default function AdminInventoryPage() {
   const [confirmingProductId, setConfirmingProductId] = useState<string | null>(null);
   const [detailProduct, setDetailProduct] = useState<any | null>(null);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get("tab");
-      const filterParam = params.get("filter");
-      if (tabParam === "batches" || tabParam === "cart" || tabParam === "stock") {
-        setActiveTab(tabParam);
-      }
-      if (filterParam) {
-        setFilter(filterParam);
-      }
-    }
-    fetchAllInventory();
-  }, []);
-
-  useRealtimePriceSync(() => {
-    fetchAllInventory();
-  }, true);
-
   const fetchAllInventory = () => {
     Promise.all([
       fetch("/api/admin/inventory").then((r) => r.json()),
@@ -150,6 +131,25 @@ export default function AdminInventoryPage() {
       .catch(() => {})
       .finally(() => setLoading(false));
   };
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      const filterParam = params.get("filter");
+      if (tabParam === "batches" || tabParam === "cart" || tabParam === "stock") {
+        setActiveTab(tabParam);
+      }
+      if (filterParam) {
+        setFilter(filterParam);
+      }
+    }
+    fetchAllInventory();
+  }, []);
+
+  useRealtimePriceSync(() => {
+    fetchAllInventory();
+  }, true);
 
   // Review cashier stock report & set automatic inspection status
   const handleReviewStockReport = async (

@@ -329,7 +329,7 @@ export default function WorkerBookingsClient({
                         Keluhan yang Dirasakan Pelanggan:
                       </span>
                       <p className="text-amber-800 dark:text-amber-200 leading-relaxed font-medium">
-                        "{b.complaint}"
+                        &ldquo;{b.complaint}&rdquo;
                       </p>
                     </div>
                   </div>
