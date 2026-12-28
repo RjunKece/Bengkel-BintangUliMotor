@@ -26,7 +26,9 @@ import {
   Info,
 } from "lucide-react";
 import { formatRupiah } from "@/data/motorcycles";
+import { getRichProductDetails } from "@/lib/productDetails";
 import ProductDetailModal from "@/components/ProductDetailModal";
+import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
 
 interface RestockCartItem {
   productId: string;
@@ -104,6 +106,10 @@ export default function AdminInventoryPage() {
     }
     fetchAllInventory();
   }, []);
+
+  useRealtimePriceSync(() => {
+    fetchAllInventory();
+  }, true);
 
   const fetchAllInventory = () => {
     Promise.all([
@@ -197,6 +203,33 @@ export default function AdminInventoryPage() {
     }
   };
 
+  const handleQuickPriceSave = async (productId: string, nextPrice: number) => {
+    setSaving(true);
+    setBannerMsg(null);
+    try {
+      const res = await fetch("/api/admin/inventory", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: productId, newPrice: nextPrice }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal memperbarui harga");
+      setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, ...data.product } : p)));
+      setEditData((prev: any) => ({ ...prev, price: data.product.price }));
+      const pct = data.changePercent || 0;
+      setBannerMsg({
+        type: "success",
+        text: `Harga "${data.product.name}" diperbarui ke ${formatRupiah(data.product.price)} (${
+          pct < 0 ? `Diskon ${Math.abs(pct)}%` : pct > 0 ? `Naik +${pct}%` : "Tetap"
+        }). Katalog pelanggan & notifikasi Kasir otomatis ter-update!`,
+      });
+    } catch (err: any) {
+      setBannerMsg({ type: "error", text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // Quick inspect / update single product directly
   const handleSaveProductEdit = async (overrideInspectionStatus?: "ordered" | "left_empty" | "checked_ok") => {
     if (!editId) return;
@@ -214,6 +247,7 @@ export default function AdminInventoryPage() {
           orderedQuantity:
             overrideInspectionStatus === "ordered" ? editData.orderedQuantity || 10 : 0,
           stockInspectionStatus: overrideInspectionStatus || editData.stockInspectionStatus,
+          showPublicPrice: editData.showPublicPrice,
           markInspected: true,
         }),
       });
@@ -973,7 +1007,7 @@ export default function AdminInventoryPage() {
               ))}
             </div>
 
-            <div className="relative min-w-[230px]">
+            <div className="relative w-full sm:w-auto sm:min-w-[230px]">
               <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -1044,7 +1078,7 @@ export default function AdminInventoryPage() {
                           {inCart && <Check className="w-4 h-4" />}
                         </button>
 
-                        <div className="min-w-0">
+                        <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-display font-extrabold text-base text-foreground">
                               {p.name}
@@ -1052,11 +1086,27 @@ export default function AdminInventoryPage() {
                             <span className={`badge text-[10px] px-2.5 py-0.5 ${badge.cls}`}>
                               {badge.label}
                             </span>
+                            {p.previousPrice != null && p.previousPrice > 0 && p.previousPrice !== p.price && (() => {
+                              const pct = Math.round((((p.price - p.previousPrice) / p.previousPrice) * 100) * 10) / 10;
+                              return (
+                                <span className={`badge text-[10px] px-2.5 py-0.5 ${pct < 0 ? "badge-green" : "badge-orange"}`}>
+                                  {pct < 0 ? `🔻 Diskon ${Math.abs(pct)}%` : `🔺 Naik +${pct}%`}
+                                </span>
+                              );
+                            })()}
                           </div>
-                          <p className="text-xs text-muted mt-0.5">
-                            {p.sku ? `SKU: ${p.sku}` : "Tanpa SKU"} • {p.category?.name || "Umum"} •{" "}
-                            <span className="font-bold text-foreground">Stok: {p.stock} pcs</span> (Min: {p.minimumStock})
-                          </p>
+                          {(() => {
+                            const r = getRichProductDetails(p);
+                            return (
+                              <p className="text-xs text-muted">
+                                {p.sku ? `SKU: ${p.sku}` : "Tanpa SKU"} • {r.subCategory} •{" "}
+                                <span className="font-bold text-foreground">Stok: {p.stock} pcs</span> (Min: {p.minimumStock}) •{" "}
+                                <span className="text-blue-700 font-semibold">Bengkel: {formatRupiah(r.workshopPrice)}</span> •{" "}
+                                <span className="text-amber-800 font-semibold">Bawa: {formatRupiah(r.takeawayPrice)}</span> •{" "}
+                                <span className="text-emerald-700 font-semibold">Pasang: {formatRupiah(r.installPrice)}</span>
+                              </p>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -1114,6 +1164,7 @@ export default function AdminInventoryPage() {
                               minimumStock: p.minimumStock,
                               orderedQuantity: p.orderedQuantity || 10,
                               stockInspectionStatus: p.stockInspectionStatus || "uninspected",
+                              showPublicPrice: p.showPublicPrice !== false,
                             });
                           }}
                           className="btn-secondary text-xs py-2 px-3.5 font-bold inline-flex items-center gap-1.5 cursor-pointer"
@@ -1139,13 +1190,13 @@ export default function AdminInventoryPage() {
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-muted mb-1 block">Harga Jual (Rp)</label>
+                            <label className="text-xs font-bold text-muted mb-1 block">Harga Dasar / Modal (Rp)</label>
                             <input
                               type="number"
                               min="0"
                               value={editData.price}
                               onChange={(e) => setEditData({ ...editData, price: e.target.value })}
-                              className="w-full bg-surface border border-border text-foreground rounded-xl px-3 py-2 text-xs"
+                              className="w-full bg-surface border border-border text-foreground rounded-xl px-3 py-2 text-xs font-bold"
                             />
                           </div>
                           <div>
@@ -1169,6 +1220,130 @@ export default function AdminInventoryPage() {
                             />
                           </div>
                         </div>
+
+                        {/* Quick Price Adjustment & 3-Tier Live Preview */}
+                        {(() => {
+                          const draftNum = Math.max(500, Math.round(parseFloat(editData.price || "0") || p.price));
+                          const preview = getRichProductDetails({ ...p, price: draftNum });
+                          const deltaPct =
+                            p.price > 0
+                              ? Math.round((((draftNum - p.price) / p.price) * 100) * 10) / 10
+                              : 0;
+                          return (
+                            <div className="p-3.5 rounded-xl bg-surface border border-border space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-foreground">
+                                  Edit Harga Cepat (+/-) & Simulasi ke Katalog:
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {[-15, -10, -5].map((pct) => (
+                                    <button
+                                      key={pct}
+                                      type="button"
+                                      onClick={() =>
+                                        setEditData({
+                                          ...editData,
+                                          price: String(Math.max(500, Math.round(p.price * (1 + pct / 100)))),
+                                        })
+                                      }
+                                      className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      {pct}%
+                                    </button>
+                                  ))}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditData({
+                                        ...editData,
+                                        price: String(Math.max(500, draftNum - 5000)),
+                                      })
+                                    }
+                                    className="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer"
+                                  >
+                                    -5rb
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditData({
+                                        ...editData,
+                                        price: String(draftNum + 5000),
+                                      })
+                                    }
+                                    className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                                  >
+                                    +5rb
+                                  </button>
+                                  {[5, 10, 15].map((pct) => (
+                                    <button
+                                      key={pct}
+                                      type="button"
+                                      onClick={() =>
+                                        setEditData({
+                                          ...editData,
+                                          price: String(Math.round(p.price * (1 + pct / 100))),
+                                        })
+                                      }
+                                      className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-[11px] font-bold cursor-pointer"
+                                    >
+                                      +{pct}%
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px]">
+                                <div className="p-2 rounded-lg bg-surface-hover border border-border">
+                                  <span className="text-muted block">Perubahan Harga</span>
+                                  <strong className={deltaPct < 0 ? "text-emerald-700" : deltaPct > 0 ? "text-amber-800" : "text-foreground"}>
+                                    {deltaPct < 0 ? `Diskon ${Math.abs(deltaPct)}%` : deltaPct > 0 ? `Naik +${deltaPct}%` : "Belum berubah"}
+                                  </strong>
+                                </div>
+                                <div className="p-2 rounded-lg bg-blue-50/70 border border-blue-200">
+                                  <span className="text-blue-800 block">Bengkel (+{preview.workshopPercent}%)</span>
+                                  <strong className="text-blue-900">{formatRupiah(preview.workshopPrice)}</strong>
+                                </div>
+                                <div className="p-2 rounded-lg bg-amber-50/70 border border-amber-200">
+                                  <span className="text-amber-900 block">Bawa (+{preview.takeawayPercent}%)</span>
+                                  <strong className="text-amber-900">{formatRupiah(preview.takeawayPrice)}</strong>
+                                </div>
+                                <div className="p-2 rounded-lg bg-emerald-50/70 border border-emerald-200">
+                                  <span className="text-emerald-900 block">Pasang (+{preview.installPercent}%)</span>
+                                  <strong className="text-emerald-800">{formatRupiah(preview.installPrice)}</strong>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <label className="inline-flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer select-none">
+                                  <input
+                                    type="checkbox"
+                                    checked={editData.showPublicPrice !== false}
+                                    onChange={(e) =>
+                                      setEditData({ ...editData, showPublicPrice: e.target.checked })
+                                    }
+                                    className="w-4 h-4 accent-primary rounded cursor-pointer"
+                                  />
+                                  <span>
+                                    Tampilkan Harga di Web Publik{" "}
+                                    <span className="text-[11px] text-muted">
+                                      (matikan jika ingin tombol &ldquo;Tanya Harga via WA&rdquo;)
+                                    </span>
+                                  </span>
+                                </label>
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => handleQuickPriceSave(p.id, draftNum)}
+                                  className="btn-primary text-xs py-1.5 px-4 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <Save className="w-3.5 h-3.5" />
+                                  <span>Simpan Harga ke Katalog &amp; Notifikasi Kasir</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
                           <span className="text-xs font-bold text-muted">

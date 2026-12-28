@@ -79,11 +79,22 @@ model Product {
   name                  String
   description           String?
   price                 Float
+  previousPrice         Float?
+  priceChangedAt        DateTime?
   stock                 Int       @default(0)
   minimumStock          Int       @default(5)
   sku                   String?   @unique
   imageUrl              String?
   isActive              Boolean   @default(true)
+  subCategory           String?
+  aliases               String?   // JSON array of workshop aliases
+  realCompatibility     String?
+  workshopPercent       Float     @default(8)
+  takeawayPercent       Float     @default(18)
+  installPercent        Float     @default(30)
+  effortLevel           String    @default("Sedang") // Ringan, Sedang, Sulit
+  effortNote            String?
+  showPublicPrice       Boolean   @default(true)
   stockInspectionStatus String    @default("uninspected") // uninspected, ordered, left_empty, checked_ok
   orderedQuantity       Int       @default(0)
   lastInspectedAt       DateTime?
@@ -96,6 +107,20 @@ model Product {
   orderItems            OrderItem[]
   stockReports          StockReport[]
   purchasePlanItems     PurchasePlanItem[]
+  priceHistories        PriceHistory[]
+}
+
+model PriceHistory {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  oldPrice      Float
+  newPrice      Float
+  changePercent Float
+  changedById   String?
+  changedByName String?
+  note          String?
+  createdAt     DateTime @default(now())
 }
 
 model InventoryMovement {

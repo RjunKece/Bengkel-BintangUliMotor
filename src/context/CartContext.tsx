@@ -1,7 +1,9 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import type { WizardSparepart } from "@/data/motorcycles";
+import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
+import { useAuth } from "@/context/AuthContext";
 
 /* ─── Types ─── */
 export interface CartItem {
@@ -11,6 +13,13 @@ export interface CartItem {
   quantity: number;
   /** Motorcycle context when added (optional display info) */
   motorcycleName?: string;
+}
+
+export interface CartPriceChangeNotice {
+  productId: string;
+  name: string;
+  oldPrice: number;
+  newPrice: number;
 }
 
 interface CartContextType {
@@ -26,36 +35,135 @@ interface CartContextType {
   openCart: () => void;
   closeCart: () => void;
   toggleCart: () => void;
+  syncPrices: () => Promise<CartPriceChangeNotice[]>;
+  priceChanges: CartPriceChangeNotice[];
+  dismissPriceChanges: () => void;
 }
 
-const CART_STORAGE_KEY = "bintang-uli-cart";
+const LEGACY_CART_KEY = "bintang-uli-cart";
+
+function getScopedCartKey(userId?: string | null): string {
+  return userId ? `bintang-uli-cart:user:${userId}` : "bintang-uli-cart:guest";
+}
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
+  const [priceChanges, setPriceChanges] = useState<CartPriceChangeNotice[]>([]);
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
 
-  /* ── Hydrate from localStorage on mount ── */
+  const activeStorageKey = getScopedCartKey(user?.userId || null);
+
+  /* ── Hydrate & isolate cart strictly per actor/session ── */
   useEffect(() => {
+    if (authLoading || typeof window === "undefined") return;
+
     try {
-      const stored = localStorage.getItem(CART_STORAGE_KEY);
+      // Always eliminate legacy unscoped cart key so logged-in items never bleed to guests
+      localStorage.removeItem(LEGACY_CART_KEY);
+
+      const prevUserId = prevUserIdRef.current;
+      const currentUserId = user?.userId || null;
+
+      // Close drawer & reset notices whenever identity changes (login, switch account, or logout)
+      if (prevUserId !== undefined && prevUserId !== currentUserId) {
+        setIsCartOpen(false);
+        setPriceChanges([]);
+      }
+      prevUserIdRef.current = currentUserId;
+
+      const stored = localStorage.getItem(activeStorageKey);
       if (stored) {
         const parsed = JSON.parse(stored) as CartItem[];
-        setItems(parsed);
+        setItems(Array.isArray(parsed) ? parsed : []);
+      } else {
+        setItems([]);
       }
     } catch {
-      // Ignore corrupt data
+      setItems([]);
     }
-    setHydrated(true);
+
+    setHydratedKey(activeStorageKey);
+  }, [authLoading, activeStorageKey, user?.userId]);
+
+  /* ── Persist strictly to the active actor's storage key ── */
+  useEffect(() => {
+    if (authLoading || hydratedKey !== activeStorageKey || typeof window === "undefined") return;
+    try {
+      if (items.length === 0) {
+        localStorage.removeItem(activeStorageKey);
+      } else {
+        localStorage.setItem(activeStorageKey, JSON.stringify(items));
+      }
+    } catch {
+      // Ignore quota errors
+    }
+  }, [items, authLoading, hydratedKey, activeStorageKey]);
+
+  /* ── Reconcile stale localStorage prices against live server catalog ── */
+  const syncPrices = useCallback(async (): Promise<CartPriceChangeNotice[]> => {
+    try {
+      const res = await fetch("/api/products", { cache: "no-store" });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const liveMap = new Map<string, any>(
+        (data.products || []).map((p: any) => [String(p.id), p])
+      );
+
+      const detectedChanges: CartPriceChangeNotice[] = [];
+      setItems((prev) => {
+        if (prev.length === 0) return prev;
+        let mutated = false;
+        const next = prev.map((entry) => {
+          const live = liveMap.get(String(entry.product.id));
+          if (!live || typeof live.takeawayPrice !== "number") return entry;
+          if (Math.abs(live.takeawayPrice - entry.product.price) >= 1) {
+            mutated = true;
+            detectedChanges.push({
+              productId: entry.product.id,
+              name: entry.product.name,
+              oldPrice: entry.product.price,
+              newPrice: live.takeawayPrice,
+            });
+            return {
+              ...entry,
+              product: {
+                ...entry.product,
+                name: live.name || entry.product.name,
+                price: live.takeawayPrice,
+                inStock: typeof live.inStock === "boolean" ? live.inStock : entry.product.inStock,
+              },
+            };
+          }
+          return entry;
+        });
+        return mutated ? next : prev;
+      });
+
+      if (detectedChanges.length > 0) {
+        setPriceChanges(detectedChanges);
+      }
+      return detectedChanges;
+    } catch {
+      return [];
+    }
   }, []);
 
-  /* ── Persist to localStorage on change ── */
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-  }, [items, hydrated]);
+    if (hydratedKey === activeStorageKey && items.length > 0) {
+      syncPrices();
+    }
+  }, [hydratedKey, activeStorageKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useRealtimePriceSync(() => {
+    if (items.length > 0) {
+      syncPrices();
+    }
+  }, hydratedKey === activeStorageKey && items.length > 0);
 
   /* ── Actions ── */
   const addItem = useCallback((product: WizardSparepart, motorcycleName?: string) => {
@@ -64,7 +172,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (existing) {
         return prev.map((i) =>
           i.product.id === product.id
-            ? { ...i, quantity: i.quantity + 1 }
+            ? { ...i, product: { ...i.product, price: product.price }, quantity: i.quantity + 1 }
             : i
         );
       }
@@ -91,7 +199,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => {
     setItems([]);
-  }, []);
+    setPriceChanges([]);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(activeStorageKey);
+    }
+  }, [activeStorageKey]);
 
   const getItemCount = useCallback(() => {
     return items.reduce((sum, i) => sum + i.quantity, 0);
@@ -106,9 +218,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [items]
   );
 
-  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const openCart = useCallback(() => {
+    setIsCartOpen(true);
+    syncPrices();
+  }, [syncPrices]);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
-  const toggleCart = useCallback(() => setIsCartOpen((v) => !v), []);
+  const toggleCart = useCallback(() => {
+    setIsCartOpen((v) => {
+      if (!v) syncPrices();
+      return !v;
+    });
+  }, [syncPrices]);
+
+  const dismissPriceChanges = useCallback(() => setPriceChanges([]), []);
 
   return (
     <CartContext.Provider
@@ -125,6 +247,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         openCart,
         closeCart,
         toggleCart,
+        syncPrices,
+        priceChanges,
+        dismissPriceChanges,
       }}
     >
       {children}

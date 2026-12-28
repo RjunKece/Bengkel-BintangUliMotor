@@ -32,22 +32,27 @@ export async function middleware(req: NextRequest) {
 
   const session = await getSessionFromRequest(req);
 
-  // Not logged in trying to access protected route → redirect to login
+  // Not logged in trying to access protected route → redirect to login & wipe stale cookie
   if (isProtectedRoute && !session) {
     const loginUrl = new URL('/login', req.nextUrl);
     loginUrl.searchParams.set('returnUrl', path);
-    return NextResponse.redirect(loginUrl);
+    const res = NextResponse.redirect(loginUrl);
+    res.cookies.delete('session');
+    res.headers.set('Cache-Control', 'private, no-store, no-cache, max-age=0, must-revalidate');
+    return res;
   }
 
   // Already logged in trying to access login/register → redirect based on role
   if (isPublicOnlyRoute && session) {
+    let target = '/';
     if (session.role === 'admin') {
-      return NextResponse.redirect(new URL('/dashboard/admin', req.nextUrl));
+      target = '/dashboard/admin';
     } else if (session.role === 'cashier') {
-      return NextResponse.redirect(new URL('/dashboard/cashier', req.nextUrl));
-    } else {
-      return NextResponse.redirect(new URL('/', req.nextUrl));
+      target = '/dashboard/cashier';
     }
+    const res = NextResponse.redirect(new URL(target, req.nextUrl));
+    res.headers.set('Cache-Control', 'private, no-store, no-cache, max-age=0, must-revalidate');
+    return res;
   }
 
   // Role guard — prevent cross-role access
@@ -63,7 +68,13 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (isProtectedRoute) {
+    // Prevent browser back-button or proxy cache from displaying previous actor pages after logout
+    response.headers.set('Cache-Control', 'private, no-store, no-cache, max-age=0, must-revalidate');
+    response.headers.set('Pragma', 'no-cache');
+  }
+  return response;
 }
 
 export const config = {

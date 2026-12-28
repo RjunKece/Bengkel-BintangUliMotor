@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { getWeekBounds, calculatePerformanceLines } from '../src/lib/performanceLedger';
+import { getCompleteCatalog } from '../src/data/catalogSpareparts';
+import { getProductPricingTiers } from '../src/lib/productDetails';
 
 const prisma = new PrismaClient();
 
@@ -275,9 +277,30 @@ async function main() {
 
   const prodMap: Record<string, any> = {};
   for (const p of productDefs) {
+    const tiers = getProductPricingTiers({
+      name: p.name,
+      price: p.price,
+      category: p.category,
+    });
     const existing = await prisma.product.findUnique({ where: { sku: p.sku } });
     if (existing) {
-      prodMap[p.sku] = existing;
+      if (!existing.subCategory) {
+        prodMap[p.sku] = await prisma.product.update({
+          where: { id: existing.id },
+          data: {
+            subCategory: tiers.subCategory,
+            aliases: JSON.stringify(tiers.aliases),
+            realCompatibility: p.motos.join(', '),
+            workshopPercent: tiers.workshopPercent,
+            takeawayPercent: tiers.takeawayPercent,
+            installPercent: tiers.installPercent,
+            effortLevel: tiers.effortLevel,
+            effortNote: tiers.effortNote,
+          },
+        });
+      } else {
+        prodMap[p.sku] = existing;
+      }
     } else {
       prodMap[p.sku] = await prisma.product.create({
         data: {
@@ -288,10 +311,66 @@ async function main() {
           minimumStock: p.minimumStock,
           sku: p.sku,
           isActive: true,
+          subCategory: tiers.subCategory,
+          aliases: JSON.stringify(tiers.aliases),
+          realCompatibility: p.motos.join(', '),
+          workshopPercent: tiers.workshopPercent,
+          takeawayPercent: tiers.takeawayPercent,
+          installPercent: tiers.installPercent,
+          effortLevel: tiers.effortLevel,
+          effortNote: tiers.effortNote,
           categoryId: catMap[p.category].id,
           compatibleMotorcycles: {
             connect: p.motos.map((mName) => ({ id: motoMap[mName].id })),
           },
+        },
+      });
+    }
+  }
+
+  // Sync full workshop catalog (Oli, Ban Dalam, Ban Luar, Rem, Kelistrikan, CVT, Mesin, Suspensi, Bodi) into DB
+  const fullCatalog = getCompleteCatalog();
+  for (const item of fullCatalog) {
+    const catRecord = await prisma.category.upsert({
+      where: { name: item.subCategory },
+      update: {},
+      create: { name: item.subCategory },
+    });
+    const sku = item.id.toUpperCase();
+    const existingItem = await prisma.product.findUnique({ where: { sku } });
+    if (!existingItem) {
+      await prisma.product.create({
+        data: {
+          sku,
+          name: `${item.name} (${item.brand})`,
+          description: item.description,
+          price: item.basePrice,
+          stock: item.inStock ? 14 : 0,
+          minimumStock: 3,
+          isActive: true,
+          subCategory: item.subCategory,
+          aliases: JSON.stringify(item.aliases),
+          realCompatibility: item.realCompatibility,
+          workshopPercent: item.workshopPercent,
+          takeawayPercent: item.takeawayPercent,
+          installPercent: item.installPercent,
+          effortLevel: item.effortLevel,
+          effortNote: item.effortNote,
+          categoryId: catRecord.id,
+        },
+      });
+    } else if (!existingItem.subCategory || !existingItem.aliases) {
+      await prisma.product.update({
+        where: { id: existingItem.id },
+        data: {
+          subCategory: item.subCategory,
+          aliases: JSON.stringify(item.aliases),
+          realCompatibility: item.realCompatibility,
+          workshopPercent: item.workshopPercent,
+          takeawayPercent: item.takeawayPercent,
+          installPercent: item.installPercent,
+          effortLevel: item.effortLevel,
+          effortNote: item.effortNote,
         },
       });
     }

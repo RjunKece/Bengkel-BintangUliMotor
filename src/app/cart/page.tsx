@@ -25,7 +25,14 @@ export default function CartPage() {
     clearCart,
     getItemCount,
     getSubtotal,
+    priceChanges,
+    dismissPriceChanges,
+    syncPrices,
   } = useCart();
+
+  React.useEffect(() => {
+    syncPrices();
+  }, [syncPrices]);
 
   const itemCount = getItemCount();
   const subtotal = getSubtotal();
@@ -56,6 +63,29 @@ export default function CartPage() {
             </button>
           )}
         </div>
+
+        {priceChanges.length > 0 && (
+          <div className="mt-4 p-4 rounded-xl bg-amber-50 border-2 border-amber-300 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">Harga Baru Saja Diperbarui Mengikuti Daftar Resmi Bengkel:</p>
+              <ul className="mt-1 space-y-0.5 text-amber-900">
+                {priceChanges.map((ch) => (
+                  <li key={ch.productId} className="tabular-nums">
+                    • <strong>{ch.name}</strong>: <span className="line-through">{formatRupiah(ch.oldPrice)}</span> →{" "}
+                    <span className="font-bold">{formatRupiah(ch.newPrice)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={dismissPriceChanges}
+              className="px-3 py-1.5 rounded-lg bg-amber-200/70 hover:bg-amber-200 font-bold text-amber-950 shrink-0 cursor-pointer"
+            >
+              Mengerti
+            </button>
+          </div>
+        )}
       </div>
 
       {items.length === 0 ? (

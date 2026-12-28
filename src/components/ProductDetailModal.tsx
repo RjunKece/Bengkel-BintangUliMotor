@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { formatRupiah } from "@/data/motorcycles";
 import { getRichProductDetails } from "@/lib/productDetails";
+import SparepartIllustration from "@/components/SparepartIllustration";
 
 export interface ProductDetailModalProps {
   product: any | null;
@@ -46,6 +47,22 @@ export default function ProductDetailModal({
   const stock = Number(product.stock ?? 0);
   const minStock = Number(product.minimumStock ?? 5);
   const price = Number(product.price ?? 0);
+  const previousPrice =
+    product.previousPrice !== null &&
+    product.previousPrice !== undefined &&
+    product.previousPrice > 0 &&
+    product.previousPrice !== price
+      ? Number(product.previousPrice)
+      : null;
+  const priceDeltaPct = previousPrice
+    ? Math.round((((price - previousPrice) / previousPrice) * 100) * 10) / 10
+    : 0;
+  const prevTakeawayPrice = previousPrice
+    ? Math.round((previousPrice * (100 + rich.takeawayPercent)) / 100)
+    : null;
+  const prevInstallPrice = previousPrice
+    ? Math.round((previousPrice * (100 + rich.installPercent)) / 100)
+    : null;
   const catName =
     typeof product.category === "string"
       ? product.category
@@ -75,23 +92,33 @@ export default function ProductDetailModal({
       >
         {/* Top Header */}
         <div className="p-5 md:p-6 bg-primary-light/40 border-b border-border flex items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface border border-border text-primary inline-flex items-center gap-1">
-                <Tag className="w-3 h-3" /> {catName}
-              </span>
-              {product.sku && (
-                <span className="font-mono text-[11px] font-semibold text-muted bg-surface px-2 py-0.5 rounded border border-border">
-                  SKU: {product.sku}
-                </span>
-              )}
-              <span className={`badge text-[10px] px-2.5 py-0.5 inline-flex items-center gap-1 ${stockBadge.cls}`}>
-                <StockIcon className="w-3 h-3" /> {stockBadge.label}
-              </span>
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="w-16 h-16 rounded-2xl bg-surface border border-border flex items-center justify-center shrink-0 p-1.5 shadow-xs">
+              <SparepartIllustration name={product.name || ""} category={catName} className="w-full h-full" />
             </div>
-            <h2 className="font-display font-black text-xl md:text-2xl text-foreground leading-snug">
-              {product.name}
-            </h2>
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-surface border border-border text-primary inline-flex items-center gap-1">
+                  <Tag className="w-3 h-3" /> {rich.subCategory}
+                </span>
+                {product.sku && (
+                  <span className="font-mono text-[11px] font-semibold text-muted bg-surface px-2 py-0.5 rounded border border-border">
+                    SKU: {product.sku}
+                  </span>
+                )}
+                <span className={`badge text-[10px] px-2.5 py-0.5 inline-flex items-center gap-1 ${stockBadge.cls}`}>
+                  <StockIcon className="w-3 h-3" /> {stockBadge.label}
+                </span>
+              </div>
+              <h2 className="font-display font-black text-xl md:text-2xl text-foreground leading-snug">
+                {product.name}
+              </h2>
+              {rich.aliases.length > 0 && (
+                <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 inline-block">
+                  Alias Bengkel: {rich.aliases.join(" / ")}
+                </p>
+              )}
+            </div>
           </div>
 
           <button
@@ -128,52 +155,106 @@ export default function ProductDetailModal({
             </p>
           </div>
 
-          {/* 2. INFORMASI HARGA LENGKAP */}
+          {/* 2. INFORMASI HARGA LENGKAP (Role-Aware) */}
           <div className="p-4 rounded-2xl bg-surface-hover/60 border border-border space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-muted">
-              Informasi Harga & Nilai Barang
-            </h4>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-muted">
+                  {isStaff ? "Keseluruhan Harga Barang & Pemasangan" : "Pilihan Harga Pembeli"}
+                </h4>
+                {priceDeltaPct < 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    🏷️ DISKON {Math.abs(priceDeltaPct)}%
+                  </span>
+                )}
+                {priceDeltaPct > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                    📈 Naik +{priceDeltaPct}% dari harga sebelumnya
+                  </span>
+                )}
+              </div>
+              {isStaff && (
+                <span className="text-[11px] font-bold text-muted">
+                  Harga Dasar / Modal:{" "}
+                  {previousPrice && (
+                    <span className="line-through text-muted/70 mr-1">
+                      {formatRupiah(previousPrice)}
+                    </span>
+                  )}
+                  <strong className="text-foreground">{formatRupiah(price)}</strong>
+                </span>
+              )}
+            </div>
 
-            {isStaff ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="p-3 rounded-xl bg-surface border border-border">
-                  <span className="text-[10px] font-bold uppercase text-muted block">
-                    Harga Modal / Katalog
-                  </span>
-                  <span className="font-display font-black text-lg text-foreground">
-                    {formatRupiah(price)}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-                  <span className="text-[10px] font-bold uppercase text-emerald-800 block">
-                    Jual Umum (+20%)
-                  </span>
-                  <span className="font-display font-black text-lg text-emerald-700">
-                    {formatRupiah(rich.retailPriceUmum)}
-                  </span>
-                </div>
+            <div className={`grid grid-cols-1 ${isStaff ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2.5`}>
+              {isStaff && (
                 <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
                   <span className="text-[10px] font-bold uppercase text-blue-800 block">
-                    Sesama Bengkel (+10%)
+                    🏭 Sesama Bengkel (+{rich.workshopPercent}%)
                   </span>
                   <span className="font-display font-black text-lg text-blue-700">
-                    {formatRupiah(rich.mitraPriceBengkel)}
+                    {formatRupiah(rich.workshopPrice)}
                   </span>
+                  <span className="text-[10px] text-blue-700/80 block mt-0.5">Khusus mitra bengkel</span>
                 </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface border border-primary/30">
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-muted block">
-                    Harga Resmi Bengkel
-                  </span>
-                  <span className="font-display font-black text-2xl text-primary">
-                    {formatRupiah(price)}
-                  </span>
-                </div>
-                <span className="badge badge-green text-xs px-3 py-1">
-                  Bisa Langsung Pasang di Bengkel
+              )}
+
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                <span className="text-[10px] font-bold uppercase text-amber-900 block">
+                  🛍️ Bawa Pulang {isStaff ? `(+${rich.takeawayPercent}%)` : ""}
                 </span>
+                {prevTakeawayPrice && (
+                  <span className="text-xs line-through text-muted block">
+                    {formatRupiah(prevTakeawayPrice)}
+                  </span>
+                )}
+                <span className="font-display font-black text-lg text-amber-800">
+                  {formatRupiah(rich.takeawayPrice)}
+                </span>
+                <span className="text-[10px] text-amber-800/80 block mt-0.5">Beli barang tanpa pasang</span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-emerald-50/80 border-2 border-emerald-300">
+                <span className="text-[10px] font-bold uppercase text-emerald-900 block">
+                  🔧 Sekalian Pasang {isStaff ? `(+${rich.installPercent}%)` : ""}
+                </span>
+                {prevInstallPrice && (
+                  <span className="text-xs line-through text-muted block">
+                    {formatRupiah(prevInstallPrice)}
+                  </span>
+                )}
+                <span className="font-display font-black text-lg text-emerald-700">
+                  {formatRupiah(rich.installPrice)}
+                </span>
+                <span className="text-[10px] text-emerald-800 font-semibold block mt-0.5">
+                  Usaha Mekanik: {rich.effortLevel}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted bg-surface p-2.5 rounded-xl border border-border">
+              <strong>Pekerjaan Mekanik ({rich.effortLevel}):</strong> {rich.effortNote}
+            </p>
+
+            {isStaff && Array.isArray(product.priceHistories) && product.priceHistories.length > 0 && (
+              <div className="p-3 rounded-xl bg-surface border border-border space-y-1.5">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted block">
+                  Riwayat Perubahan Harga oleh Admin
+                </span>
+                {product.priceHistories.slice(0, 3).map((h: any) => (
+                  <div key={h.id} className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-foreground">
+                      {formatRupiah(h.oldPrice)} → <strong>{formatRupiah(h.newPrice)}</strong>{" "}
+                      <span className={h.changePercent < 0 ? "text-emerald-700 font-bold" : "text-amber-700 font-bold"}>
+                        ({h.changePercent > 0 ? `+${h.changePercent}%` : `${h.changePercent}%`})
+                      </span>
+                    </span>
+                    <span className="text-muted">
+                      {h.changedByName || "Admin"} •{" "}
+                      {new Date(h.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
 

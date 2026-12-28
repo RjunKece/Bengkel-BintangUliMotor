@@ -50,7 +50,33 @@ import {
   type WizardSparepart,
   type SparepartBadge,
 } from "@/data/motorcycles";
-import { getRichProductDetails } from "@/lib/productDetails";
+import { getRichProductDetails, getProductPricingTiers } from "@/lib/productDetails";
+import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
+import InteractiveBikeZoneFilter, {
+  type BikeTransmissionType,
+  type BikeZoneId,
+  MATIC_ZONES,
+  MANUAL_ZONES,
+  matchesBikeZone,
+} from "@/components/InteractiveBikeZoneFilter";
+import {
+  getCompleteCatalog,
+  CATALOG_SUBCATEGORIES,
+  type CatalogSparepart,
+  type CatalogSubCategory,
+} from "@/data/catalogSpareparts";
+import SparepartIllustration from "@/components/SparepartIllustration";
+import { useAuth } from "@/context/AuthContext";
+
+const UNIVERSAL_MOTORCYCLE: Motorcycle = {
+  id: "universal-motorcycle",
+  name: "Semua / Sesuai Motor Anda",
+  brand: "Honda" as Brand,
+  transmission: "Matic",
+  cc: 0,
+  year: "Umum",
+  tagline: "Katalog lengkap Bengkel Bintang Uli Motor",
+};
 
 /* ─── Animation Variants ──────────────────── */
 const fadeUp = {
@@ -101,13 +127,14 @@ const pageTransition = {
 } as const;
 
 /* ─── Sort types ──────────────────────────── */
-type SortOption = "relevance" | "price-asc" | "price-desc" | "rating" | "name";
+type SortOption = "relevance" | "price-asc" | "price-desc" | "rating" | "name" | "effort";
 const sortLabels: Record<SortOption, string> = {
   relevance: "Rekomendasi",
   "price-asc": "Harga Terendah",
   "price-desc": "Harga Tertinggi",
   rating: "Rating Tertinggi",
   name: "Nama A-Z",
+  effort: "Kesulitan Pasang (Ringan → Sulit)",
 };
 
 /* ─── Badge styling & Indonesian Friendly Labels ─────── */
@@ -192,12 +219,14 @@ function ProductDetailModal({
   part,
   motorcycle,
   onBooking,
+  isStaff = false,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  part: WizardSparepart | null;
+  part: any | null;
   motorcycle: Motorcycle | null;
-  onBooking: (part: WizardSparepart) => void;
+  onBooking: (part: any) => void;
+  isStaff?: boolean;
 }) {
   const modalRef = useRef<HTMLDivElement>(null);
 
@@ -221,7 +250,17 @@ function ProductDetailModal({
     return () => { document.body.style.overflow = ""; };
   }, [isOpen]);
 
-  if (!part || !motorcycle) return null;
+  if (!part) return null;
+  const activeMoto = motorcycle || UNIVERSAL_MOTORCYCLE;
+  const rich = getRichProductDetails({
+    ...part,
+    price: part.basePrice ?? part.price ?? 0,
+  });
+  const takeawayPrice = part.takeawayPrice ?? rich.takeawayPrice;
+  const installPrice = part.installPrice ?? rich.installPrice;
+  const workshopPrice = part.workshopPrice ?? rich.workshopPrice;
+  const priceDeltaPercent = Number(part.priceDeltaPercent || 0);
+  const partForCart: WizardSparepart = { ...part, price: takeawayPrice };
 
   return (
     <AnimatePresence>
@@ -271,36 +310,182 @@ function ProductDetailModal({
                   background: categoryGradients[part.category] || 'linear-gradient(135deg, #fef9ef 0%, #f5f0e8 100%)',
                 }}
               >
-                <span className="text-6xl select-none" aria-hidden="true">
-                  {categoryIcons[part.category] || '📦'}
-                </span>
+                <SparepartIllustration name={part.name} category={part.category} className="w-28 h-28 drop-shadow-md" />
                 {/* Badge */}
-                {part.badge && (
-                  <div className={`absolute top-4 left-4 px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase border ${badgeStyles[part.badge].bg} ${badgeStyles[part.badge].text} ${badgeStyles[part.badge].border}`}>
-                    {badgeLabels[part.badge] || part.badge}
+                {part.badge && badgeStyles[part.badge as SparepartBadge] && (
+                  <div className={`absolute top-4 left-4 px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase border ${badgeStyles[part.badge as SparepartBadge].bg} ${badgeStyles[part.badge as SparepartBadge].text} ${badgeStyles[part.badge as SparepartBadge].border}`}>
+                    {badgeLabels[part.badge as SparepartBadge] || part.badge}
                   </div>
                 )}
                 {/* Compatibility badge */}
                 <div className="absolute bottom-4 left-4 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold shadow-xs">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                  Dijamin 100% Pas untuk {motorcycle.brand} {motorcycle.name}
+                  {activeMoto.id === "universal-motorcycle"
+                    ? "Spesifikasi Sesuai Tipe Motor"
+                    : `Dijamin 100% Pas untuk ${activeMoto.brand} ${activeMoto.name}`}
                 </div>
               </div>
 
               {/* Details */}
               <div className="p-6 space-y-5">
-                {/* Name & Brand */}
-                <div>
-                  <p className="text-[11px] text-primary font-bold uppercase tracking-wider mb-1">{part.brand}</p>
+                {/* Name, Alias & Brand */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-primary font-bold uppercase tracking-wider">
+                    {part.brand} • {rich.subCategory}
+                  </p>
                   <h3 className="font-display font-extrabold text-xl text-foreground leading-tight">{part.name}</h3>
+                  {rich.aliases.length > 0 && (
+                    <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 inline-block">
+                      Alias / Nama Bengkel: {rich.aliases.join(" / ")}
+                    </p>
+                  )}
                 </div>
 
                 {/* Rating */}
                 <StarRating rating={part.rating} size="md" />
 
-                {/* Price */}
-                <div>
-                  <span className="font-display font-black text-2xl md:text-3xl text-primary">{formatRupiah(part.price)}</span>
+                {/* Role-Aware Price Tiers */}
+                <div className="p-4 rounded-2xl bg-surface-hover/70 border border-border space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-muted block">
+                      {isStaff
+                        ? "Rincian 4 Harga Internal (Modal, Bengkel, Bawa & Pasang)"
+                        : "Pilihan Harga Transparan (Bawa Pulang / Sekalian Pasang)"}
+                    </span>
+                    {priceDeltaPercent !== 0 && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                          priceDeltaPercent < 0
+                            ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                            : "bg-amber-100 text-amber-800 border border-amber-300"
+                        }`}
+                      >
+                        {priceDeltaPercent < 0 ? `DISKON ${Math.abs(priceDeltaPercent)}%` : `Naik +${priceDeltaPercent}%`}
+                      </span>
+                    )}
+                  </div>
+
+                  {isStaff ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="p-3 rounded-xl bg-slate-100 border border-slate-300">
+                        <span className="text-[10px] font-bold uppercase text-slate-700 block">
+                          Harga Modal
+                        </span>
+                        <span className="font-display font-black text-base text-slate-900">
+                          {formatRupiah(part.basePrice ?? part.price ?? 0)}
+                        </span>
+                        {part.previousBasePrice && Number(part.previousBasePrice) !== Number(part.basePrice ?? part.price ?? 0) && (
+                          <span className="text-[11px] text-slate-500 line-through block">
+                            {formatRupiah(Number(part.previousBasePrice))}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200">
+                        <span className="text-[10px] font-bold uppercase text-blue-800 block">
+                          Bengkel (+{part.workshopPercent ?? rich.workshopPercent}%)
+                        </span>
+                        <span className="font-display font-black text-base text-blue-700">
+                          {formatRupiah(workshopPrice)}
+                        </span>
+                        {part.previousWorkshopPrice && Number(part.previousWorkshopPrice) !== Number(workshopPrice) && (
+                          <span className="text-[11px] text-slate-500 line-through block">
+                            {formatRupiah(Number(part.previousWorkshopPrice))}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-blue-700/80 block">Sesama bengkel</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200">
+                        <span className="text-[10px] font-bold uppercase text-amber-900 block">
+                          Bawa (+{part.takeawayPercent ?? rich.takeawayPercent}%)
+                        </span>
+                        <span className="font-display font-black text-base text-amber-800">
+                          {formatRupiah(takeawayPrice)}
+                        </span>
+                        {part.previousTakeawayPrice && Number(part.previousTakeawayPrice) !== Number(takeawayPrice) && (
+                          <span className="text-[11px] text-slate-500 line-through block">
+                            {formatRupiah(Number(part.previousTakeawayPrice))}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-amber-800/80 block">Bawa pulang</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50 border-2 border-emerald-300">
+                        <span className="text-[10px] font-bold uppercase text-emerald-900 block">
+                          Pasang (+{part.installPercent ?? rich.installPercent}%)
+                        </span>
+                        <span className="font-display font-black text-base text-emerald-700">
+                          {formatRupiah(installPrice)}
+                        </span>
+                        {part.previousInstallPrice && Number(part.previousInstallPrice) !== Number(installPrice) && (
+                          <span className="text-[11px] text-slate-500 line-through block">
+                            {formatRupiah(Number(part.previousInstallPrice))}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-emerald-800 font-semibold block">
+                          Usaha: {part.effortLevel || rich.effortLevel}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200">
+                        <span className="text-[10px] font-bold uppercase text-amber-900 block">
+                          Beli Bawa Pulang
+                        </span>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-display font-black text-lg text-amber-800">
+                            {formatRupiah(takeawayPrice)}
+                          </span>
+                          {part.previousTakeawayPrice && Number(part.previousTakeawayPrice) !== Number(takeawayPrice) && (
+                            <span className="text-xs text-muted line-through">
+                              {formatRupiah(Number(part.previousTakeawayPrice))}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-amber-800/80 block mt-0.5">Ambil / pasang sendiri</span>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-emerald-50 border-2 border-emerald-300">
+                        <span className="text-[10px] font-bold uppercase text-emerald-900 block">
+                          Sekalian Pasang di Bengkel
+                        </span>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-display font-black text-lg text-emerald-700">
+                            {formatRupiah(installPrice)}
+                          </span>
+                          {part.previousInstallPrice && Number(part.previousInstallPrice) !== Number(installPrice) && (
+                            <span className="text-xs text-muted line-through">
+                              {formatRupiah(Number(part.previousInstallPrice))}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-emerald-800 font-semibold block mt-0.5">
+                          Terima beres • Garansi pasang
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {isStaff && Array.isArray(part.priceHistories) && part.priceHistories.length > 0 && (
+                    <div className="pt-2 border-t border-border/70 space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted block">
+                        Riwayat Perubahan Harga oleh Admin
+                      </span>
+                      {part.priceHistories.slice(0, 3).map((h: any, idx: number) => (
+                        <div key={h.id || idx} className="flex items-center justify-between text-[11px] text-muted">
+                          <span>
+                            {h.changePercent < 0 ? `Turun ${Math.abs(h.changePercent)}%` : `Naik +${h.changePercent}%`} •{" "}
+                            {new Date(h.changedAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short" })}
+                          </span>
+                          <span className="font-semibold text-foreground">
+                            {formatRupiah(h.oldPrice)} → {formatRupiah(h.newPrice)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-muted">
+                    <strong>Pengerjaan ({part.effortLevel || rich.effortLevel}):</strong> {part.effortNote || rich.effortNote}
+                  </p>
                 </div>
 
                 {/* Info badges */}
@@ -319,15 +504,19 @@ function ProductDetailModal({
                   </span>
                 </div>
 
-                {/* Description */}
+                {/* Description & Real Compatibility */}
                 <div>
                   <h4 className="text-xs uppercase tracking-wider text-muted font-bold mb-2">Penjelasan Produk</h4>
                   <p className="text-sm text-foreground leading-relaxed">{part.description}</p>
+                  {part?.realCompatibility && (
+                    <p className="text-xs font-semibold text-primary mt-2">
+                      Cocok untuk Motor: {part.realCompatibility}
+                    </p>
+                  )}
                 </div>
 
                 {/* Letak / Bagian Mananya Motor? */}
                 {(() => {
-                  const rich = getRichProductDetails(part);
                   return (
                     <div className={`p-4 rounded-xl border-2 space-y-1.5 ${rich.areaBadgeClass}`}>
                       <div className="flex items-center gap-2">
@@ -361,7 +550,9 @@ function ProductDetailModal({
                   <div className="flex items-center gap-2">
                     <Bike className="w-4 h-4 text-primary shrink-0" />
                     <span className="text-sm text-foreground font-bold">
-                      {motorcycle.brand} {motorcycle.name} ({motorcycle.cc}cc, {motorcycle.year})
+                      {activeMoto.id === "universal-motorcycle"
+                        ? part?.realCompatibility || "Sesuai daftar tipe motor di atas"
+                        : `${activeMoto.brand} ${activeMoto.name} (${activeMoto.cc}cc, ${activeMoto.year})`}
                     </span>
                   </div>
                 </div>
@@ -405,9 +596,9 @@ function ProductDetailModal({
                     onClick={async () => {
                       await fetch('/api/stock-request', {
                         method: 'POST',
-                        body: JSON.stringify({ productId: part.id, productName: part.name, vehicle: motorcycle.name })
+                        body: JSON.stringify({ productId: part.id, productName: part.name, vehicle: activeMoto.name })
                       });
-                      window.open(`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || '6281234567890'}?text=${encodeURIComponent(`Halo Bengkel Bintang Uli Motor, saya mau titip pesan onderdil ${part.name} untuk motor ${motorcycle.brand} ${motorcycle.name}. Apakah bisa dibantu? Terima kasih.`)}`, "_blank");
+                      window.open(`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || '6281234567890'}?text=${encodeURIComponent(`Halo Bengkel Bintang Uli Motor, saya mau titip pesan onderdil ${part.name} untuk motor ${activeMoto.name}. Apakah bisa dibantu? Terima kasih.`)}`, "_blank");
                     }}
                     className="w-full inline-flex items-center justify-center gap-2 font-bold rounded-xl px-6 py-3.5 bg-emerald-600 text-white hover:bg-emerald-500 transition-all cursor-pointer text-sm shadow-md"
                   >
@@ -425,13 +616,20 @@ function ProductDetailModal({
                 <div className="space-y-2.5">
                   {/* Opsi 1: Beli Bawa Pulang */}
                   <div>
-                    <span className="text-[11px] font-bold text-muted block mb-1">Pilihan 1: Beli Bawa Pulang (Pasang Sendiri)</span>
-                    <DetailAddToCartButton part={part} motorcycleName={`${motorcycle.brand} ${motorcycle.name}`} />
+                    <span className="text-[11px] font-bold text-muted block mb-1">
+                      Pilihan 1: Beli Bawa Pulang ({formatRupiah(takeawayPrice)})
+                    </span>
+                    <DetailAddToCartButton
+                      part={partForCart}
+                      motorcycleName={activeMoto.id === "universal-motorcycle" ? "Sesuai Motor Pembeli" : `${activeMoto.brand} ${activeMoto.name}`}
+                    />
                   </div>
 
                   {/* Opsi 2: Pasang di Bengkel */}
                   <div>
-                    <span className="text-[11px] font-bold text-muted block mb-1">Pilihan 2: Pasang Langsung di Bengkel Kami</span>
+                    <span className="text-[11px] font-bold text-muted block mb-1">
+                      Pilihan 2: Pasang di Bengkel ({formatRupiah(installPrice)} • {rich.effortLevel})
+                    </span>
                     <button
                       onClick={() => {
                         onClose();
@@ -441,7 +639,7 @@ function ProductDetailModal({
                       id={`detail-booking-${part.id}`}
                     >
                       <Wrench className="w-4 h-4" />
-                      Pasang di Bengkel (+ Ongkos Pasang)
+                      Pasang di Bengkel ({formatRupiah(installPrice)})
                       <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                     </button>
                   </div>
@@ -450,7 +648,7 @@ function ProductDetailModal({
                   <button
                     onClick={() => {
                       const waPhone = process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || '6281234567890';
-                      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(`Halo Bengkel Bintang Uli Motor, saya mau tanya apakah onderdil ${part.name} ini cocok untuk motor saya ${motorcycle.brand} ${motorcycle.name}?`)}`, "_blank");
+                      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(`Halo Bengkel Bintang Uli Motor, saya mau tanya apakah onderdil ${part.name} cocok untuk motor saya (${activeMoto.name})?`)}`, "_blank");
                     }}
                     className="w-full inline-flex items-center justify-center gap-2 font-semibold rounded-xl px-4 py-2.5 bg-surface-hover text-emerald-700 hover:bg-emerald-50 border border-emerald-500/30 transition-all cursor-pointer text-xs"
                     id={`detail-wa-${part.id}`}
@@ -558,7 +756,19 @@ function BookingModal({
               <div>
                 <p className="font-display font-bold mb-1 text-sm text-foreground">{part.name}</p>
                 <p className="mb-2 text-xs text-primary/70">{part.brand}</p>
-                <p className="font-display font-bold text-lg text-primary">{formatRupiah(part.price)}</p>
+                {(() => {
+                  const pr = getProductPricingTiers(part as any);
+                  return (
+                    <div className="space-y-0.5">
+                      <p className="font-display font-bold text-lg text-primary">
+                        {formatRupiah(pr.installPrice)}
+                      </p>
+                      <p className="text-[11px] font-semibold text-emerald-700">
+                        Termasuk jasa pasang (+{pr.installPercent}% • Usaha Mekanik: {pr.effortLevel})
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -592,9 +802,82 @@ function BookingModal({
    ═══════════════════════════════════════════ */
 export default function SparepartPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const { getItemCount, getSubtotal } = useCart();
   const cartItemCount = getItemCount();
   const cartSubtotal = getSubtotal();
+
+  /* ── Top Mode Switch: Full Direct Catalog vs 4-Step Wizard ── */
+  const [browseMode, setBrowseMode] = useState<"catalog" | "wizard">("catalog");
+
+  /* ── Live Role-Aware Catalog from DB (/api/products) ── */
+  const staticFallback = useMemo(() => getCompleteCatalog(), []);
+  const [liveProducts, setLiveProducts] = useState<any[]>([]);
+  const [roleView, setRoleView] = useState<string>("guest");
+  const [catalogBanner, setCatalogBanner] = useState<string>("");
+  const [promoOnly, setPromoOnly] = useState<boolean>(false);
+
+  const isStaff = roleView === "admin" || roleView === "cashier";
+  const isAdmin = roleView === "admin";
+
+  const fetchLiveProducts = useCallback(() => {
+    fetch("/api/products", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          setLiveProducts(data.products);
+        }
+        if (data.roleView) setRoleView(data.roleView);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetchLiveProducts();
+  }, [fetchLiveProducts, user?.userId, user?.role]);
+
+  useRealtimePriceSync(fetchLiveProducts, true);
+
+  const handleAdminQuickPriceUpdate = async (productId: string, nextBasePrice: number) => {
+    setCatalogBanner("");
+    const res = await fetch("/api/admin/inventory", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: productId, newPrice: nextBasePrice }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Gagal menyimpan harga baru");
+    const pct = data.changePercent || 0;
+    setCatalogBanner(
+      `Harga "${data.product.name}" di-update (${pct < 0 ? `Diskon ${Math.abs(pct)}%` : pct > 0 ? `Naik +${pct}%` : "Tetap"}). Harga Tamu/Pelanggan & Kasir otomatis tersinkronisasi!`
+    );
+    fetchLiveProducts();
+  };
+
+  /* ── Direct Catalog State ── */
+  const allCatalogItems = useMemo(() => {
+    if (liveProducts.length > 0) {
+      return liveProducts.map((lp) => ({
+        ...lp,
+        category: lp.categoryName || lp.subCategory || "Sparepart Umum",
+        brand: lp.sku || lp.subCategory || "Resmi Bengkel",
+        price: lp.takeawayPrice,
+        motorcycleIds: (lp.compatibleMotors || []).map((m: any) =>
+          motorcycles.find((local) => m.name?.toLowerCase().includes(local.name.toLowerCase()))?.id || ""
+        ).filter(Boolean),
+        rating: 4.8,
+        badge: lp.priceDeltaPercent < 0 ? ("PROMO" as const) : undefined,
+      }));
+    }
+    return staticFallback;
+  }, [liveProducts, staticFallback]);
+
+  const [catSubCategory, setCatSubCategory] = useState<CatalogSubCategory>("Semua Jenis");
+  const [catMotorcycleId, setCatMotorcycleId] = useState<string>("all");
+  const [catSearchQuery, setCatSearchQuery] = useState("");
+  const [catSortBy, setCatSortBy] = useState<SortOption>("relevance");
+  const [bikeTransmission, setBikeTransmission] = useState<BikeTransmissionType>("matic");
+  const [activeBikeZone, setActiveBikeZone] = useState<BikeZoneId>("all");
 
   /* ── Wizard State ── */
   const [step, setStep] = useState<WizardStep>(1);
@@ -608,9 +891,94 @@ export default function SparepartPage() {
 
   /* ── Modal State ── */
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [bookingModalPart, setBookingModalPart] = useState<WizardSparepart | null>(null);
+  const [bookingModalPart, setBookingModalPart] = useState<any | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
-  const [detailModalPart, setDetailModalPart] = useState<WizardSparepart | null>(null);
+  const [detailModalPart, setDetailModalPart] = useState<any | null>(null);
+
+  const effortOrder: Record<string, number> = { Ringan: 1, Sedang: 2, Sulit: 3 };
+
+  const zoneCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const defs = bikeTransmission === "matic" ? MATIC_ZONES : MANUAL_ZONES;
+    for (const z of defs) {
+      counts[z.id] = allCatalogItems.filter((p) => matchesBikeZone(p, bikeTransmission, z.id)).length;
+    }
+    return counts;
+  }, [allCatalogItems, bikeTransmission]);
+
+  const relatedZoneProducts = useMemo(() => {
+    if (activeBikeZone === "all") return [];
+    return allCatalogItems
+      .filter((p) => matchesBikeZone(p, bikeTransmission, activeBikeZone))
+      .slice(0, 6);
+  }, [allCatalogItems, bikeTransmission, activeBikeZone]);
+
+  const directCatalogFiltered = useMemo(() => {
+    let list = [...allCatalogItems];
+    if (activeBikeZone !== "all") {
+      list = list.filter((p) => matchesBikeZone(p, bikeTransmission, activeBikeZone));
+    }
+    if (catSubCategory !== "Semua Jenis") {
+      list = list.filter((p) => p.subCategory === catSubCategory);
+    }
+    if (promoOnly) {
+      list = list.filter((p: any) => Number(p.priceDeltaPercent || 0) !== 0);
+    }
+    if (catMotorcycleId !== "all") {
+      const targetMoto = motorcycles.find((m) => m.id === catMotorcycleId);
+      list = list.filter(
+        (p) =>
+          p.motorcycleIds?.includes(catMotorcycleId) ||
+          (targetMoto &&
+            (p.realCompatibility || "")
+              .toLowerCase()
+              .includes(targetMoto.name.toLowerCase()))
+      );
+    }
+    if (catSearchQuery.trim()) {
+      const q = catSearchQuery.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.brand || "").toLowerCase().includes(q) ||
+          (p.description || "").toLowerCase().includes(q) ||
+          (p.realCompatibility || "").toLowerCase().includes(q) ||
+          (p.subCategory || "").toLowerCase().includes(q) ||
+          (p.aliases || []).some((a: string) => a.toLowerCase().includes(q))
+      );
+    }
+    switch (catSortBy) {
+      case "price-asc":
+        list.sort((a, b) => a.takeawayPrice - b.takeawayPrice);
+        break;
+      case "price-desc":
+        list.sort((a, b) => b.takeawayPrice - a.takeawayPrice);
+        break;
+      case "rating":
+        list.sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
+        break;
+      case "name":
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case "effort":
+        list.sort(
+          (a, b) =>
+            (effortOrder[a.effortLevel] || 2) - (effortOrder[b.effortLevel] || 2) ||
+            (a.installPrice || 0) - (b.installPrice || 0)
+        );
+        break;
+      default:
+        list.sort((a: any, b: any) => {
+          const aChg = Math.abs(Number(a.priceDeltaPercent || 0));
+          const bChg = Math.abs(Number(b.priceDeltaPercent || 0));
+          if (aChg !== bChg) return bChg - aChg;
+          if (a.badge && !b.badge) return -1;
+          if (!a.badge && b.badge) return 1;
+          return (b.rating || 4.8) - (a.rating || 4.8);
+        });
+    }
+    return list;
+  }, [allCatalogItems, activeBikeZone, bikeTransmission, catSubCategory, promoOnly, catMotorcycleId, catSearchQuery, catSortBy]);
 
   /* ── Derived Data ── */
   const availableMotorcycles = useMemo(() => {
@@ -671,6 +1039,13 @@ export default function SparepartPage() {
         break;
       case "name":
         parts = [...parts].sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case "effort":
+        parts = [...parts].sort((a, b) => {
+          const pa = getProductPricingTiers(a);
+          const pb = getProductPricingTiers(b);
+          return (effortOrder[pa.effortLevel] || 2) - (effortOrder[pb.effortLevel] || 2) || pa.installPercent - pb.installPercent;
+        });
         break;
       default: // relevance — badge items first, then rating
         parts = [...parts].sort((a, b) => {
@@ -776,29 +1151,35 @@ export default function SparepartPage() {
   }
 
   /* ── Booking Modal Handlers ── */
-  const handleBookingClick = useCallback((part: WizardSparepart) => {
+  const handleBookingClick = useCallback((part: CatalogSparepart | WizardSparepart) => {
     setBookingModalPart(part);
     setBookingModalOpen(true);
   }, []);
 
   const handleBookingConfirm = useCallback(() => {
-    if (!bookingModalPart || !selectedMotorcycle || !selectedBrand || !selectedTransmission) return;
+    if (!bookingModalPart) return;
+    const activeMoto =
+      selectedMotorcycle ||
+      (catMotorcycleId !== "all"
+        ? motorcycles.find((m) => m.id === catMotorcycleId) || UNIVERSAL_MOTORCYCLE
+        : UNIVERSAL_MOTORCYCLE);
+    const pricing = getProductPricingTiers(bookingModalPart as any);
 
     const params = new URLSearchParams({
       sparepartId: bookingModalPart.id,
       sparepartName: bookingModalPart.name,
       sparepartBrand: bookingModalPart.brand,
-      sparepartPrice: bookingModalPart.price.toString(),
+      sparepartPrice: pricing.installPrice.toString(),
       sparepartCategory: bookingModalPart.category,
-      motorcycleId: selectedMotorcycle.id,
-      motorcycleName: selectedMotorcycle.name,
-      brand: selectedBrand,
-      transmission: selectedTransmission,
+      motorcycleId: activeMoto.id,
+      motorcycleName: activeMoto.name,
+      brand: selectedBrand || activeMoto.brand,
+      transmission: selectedTransmission || activeMoto.transmission,
     });
 
     setBookingModalOpen(false);
     router.push(`/booking?${params.toString()}`);
-  }, [bookingModalPart, selectedMotorcycle, selectedBrand, selectedTransmission, router]);
+  }, [bookingModalPart, selectedMotorcycle, selectedBrand, selectedTransmission, catMotorcycleId, router]);
 
   const handleBookingClose = useCallback(() => {
     setBookingModalOpen(false);
@@ -806,7 +1187,7 @@ export default function SparepartPage() {
   }, []);
 
   /* ── Product Detail Modal Handlers ── */
-  const handleDetailClick = useCallback((part: WizardSparepart) => {
+  const handleDetailClick = useCallback((part: CatalogSparepart | WizardSparepart) => {
     setDetailModalPart(part);
     setDetailModalOpen(true);
   }, []);
@@ -820,8 +1201,8 @@ export default function SparepartPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* ── Page Header ── */}
-      <section className="relative z-10 pt-6 pb-4 md:pb-6 border-b border-border bg-surface">
-        <div className="max-w-7xl mx-auto px-5 md:px-10 lg:px-16">
+      <section className="relative z-10 pt-6 pb-5 md:pb-6 border-b border-border bg-surface">
+        <div className="max-w-7xl mx-auto px-5 md:px-10 lg:px-16 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
           <motion.div
             initial="hidden"
             animate="visible"
@@ -831,32 +1212,270 @@ export default function SparepartPage() {
             <motion.div
               variants={fadeUp}
               custom={0}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-medium mb-4 bg-primary-light text-primary border border-primary/20 text-xs tracking-wider uppercase"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-medium mb-3 bg-primary-light text-primary border border-primary/20 text-xs tracking-wider uppercase"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Interactive Parts Finder
+              Daftar Produk &amp; Layanan Bengkel
             </motion.div>
 
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div className="space-y-3">
+                {isStaff && (
+                  <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-sm">
+                    <span className="text-amber-300 uppercase tracking-wider">
+                      {isAdmin ? "Mode Pemilik / Admin" : "Mode Kasir Bengkel"}
+                    </span>
+                    <span className="text-white/50">•</span>
+                    <Link
+                      href={isAdmin ? "/dashboard/admin" : "/dashboard/cashier"}
+                      className="inline-flex items-center gap-1 text-amber-300 hover:underline"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Kembali ke {isAdmin ? "Dashboard Pemilik" : "Dashboard Kasir"}
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
             <motion.h1
               variants={fadeUp}
               custom={1}
-              className="font-display font-extrabold leading-[1.08] tracking-tight mb-3 text-2xl md:text-3xl lg:text-[2.5rem]"
+              className="font-display font-extrabold leading-[1.08] tracking-tight mb-2.5 text-2xl md:text-3xl lg:text-[2.35rem]"
             >
-              <span className="text-foreground">Temukan Sparepart </span>
-              <span className="text-primary">yang Tepat untuk Motor Kamu</span>
+              <span className="text-foreground">Produk &amp; Kebutuhan Motor </span>
+              <span className="text-primary">Bengkel Bintang Uli Motor</span>
             </motion.h1>
 
             <motion.p
               variants={fadeUp}
               custom={2}
-              className="text-muted text-sm leading-relaxed max-w-xl"
+              className="text-muted text-sm leading-relaxed max-w-2xl"
             >
-              Pilih motor kamu. Kami bantu sempitkan pilihan hingga ke sparepart yang paling relevan.
+              Sortir langsung per jenis barang (Oli, Ban Luar, Ban Dalam, Kampas Rem, Busi, Aki, CVT, dll.) lengkap dengan <strong>Alias Bengkel</strong>, kecocokan motor sesungguhnya, serta harga transparan{" "}
+              {isStaff ? (
+                <span>
+                  (<strong>Modal, Sesama Bengkel, Bawa Pulang, & Pasang</strong> untuk {roleView === "admin" ? "Admin" : "Karyawan/Kasir"}).
+                </span>
+              ) : (
+                <span>
+                  <strong>Beli Bawa Pulang</strong> vs <strong>Sekalian Pasang</strong> sesuai usaha mekanik.
+                </span>
+              )}
             </motion.p>
           </motion.div>
+
+          {/* Toggle Mode: Katalog Lengkap vs Wizard per Motor */}
+          <div className="flex gap-2 bg-surface-hover p-1.5 rounded-2xl border border-border self-start lg:self-end shrink-0">
+            <button
+              type="button"
+              onClick={() => setBrowseMode("catalog")}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                browseMode === "catalog"
+                  ? "bg-primary text-white shadow-sm"
+                  : "text-foreground hover:bg-surface"
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              <span>Katalog Lengkap ({allCatalogItems.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBrowseMode("wizard")}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                browseMode === "wizard"
+                  ? "bg-primary text-white shadow-sm"
+                  : "text-foreground hover:bg-surface"
+              }`}
+            >
+              <Bike className="w-4 h-4" />
+              <span>Cari per Tipe Motor</span>
+            </button>
+          </div>
         </div>
       </section>
 
+      {/* ── DIRECT FULL PRODUCT CATALOG MODE ── */}
+      {browseMode === "catalog" && (
+        <section className="relative z-10 py-6 md:py-8">
+          <div className="max-w-7xl mx-auto px-5 md:px-10 lg:px-16 space-y-6">
+            {/* Direct Category Sorting Pills + Search + Motorcycle Filter */}
+            <div className="classic-card p-4 md:p-5 rounded-2xl border-2 border-border space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="md:col-span-5 relative">
+                  <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Cari nama barang, alias bengkel (cth: vanbelt, seher, ban dalem), atau motor..."
+                    value={catSearchQuery}
+                    onChange={(e) => setCatSearchQuery(e.target.value)}
+                    className="w-full bg-surface border border-border rounded-xl pl-10 pr-4 py-2.5 text-xs md:text-sm text-foreground focus:outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <select
+                    value={catMotorcycleId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCatMotorcycleId(val);
+                      const picked = motorcycles.find((m) => m.id === val);
+                      if (picked) {
+                        setBikeTransmission(picked.transmission === "Manual" ? "manual" : "matic");
+                      }
+                    }}
+                    className="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-xs md:text-sm font-semibold text-foreground cursor-pointer"
+                  >
+                    <option value="all">🏍️ Semua Tipe Motor (Lengkap)</option>
+                    {motorcycles.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.brand} {m.name} ({m.transmission} • {m.cc}cc)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-3">
+                  <select
+                    value={catSortBy}
+                    onChange={(e) => setCatSortBy(e.target.value as SortOption)}
+                    className="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-xs md:text-sm font-semibold text-foreground cursor-pointer"
+                  >
+                    {(Object.keys(sortLabels) as SortOption[]).map((opt) => (
+                      <option key={opt} value={opt}>
+                        Urutkan: {sortLabels[opt]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Direct Filter per Jenis Barang (Oli, Ban Dalam, Ban Luar, dll) */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none pt-2 border-t border-border/60">
+                {CATALOG_SUBCATEGORIES.map((sub) => {
+                  const count =
+                    sub === "Semua Jenis"
+                      ? allCatalogItems.length
+                      : allCatalogItems.filter((i) => i.subCategory === sub).length;
+                  const active = catSubCategory === sub;
+                  return (
+                    <button
+                      key={sub}
+                      type="button"
+                      onClick={() => setCatSubCategory(sub)}
+                      className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                        active
+                          ? "bg-primary text-white border-primary shadow-xs"
+                          : "bg-surface hover:bg-surface-hover text-foreground border-border"
+                      }`}
+                    >
+                      {sub} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Legend Harga per Aktor + Filter Promo/Update Harga */}
+              <div className="p-3 rounded-xl bg-primary-light/30 border border-primary/20 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold text-foreground">Keterangan Harga:</span>
+                  {isStaff && (
+                    <span className="font-semibold text-blue-800">
+                      🏭 <strong>Bengkel</strong>: +5–10% (Khusus Mitra)
+                    </span>
+                  )}
+                  <span className="font-semibold text-amber-800">
+                    🛍️ <strong>Bawa Pulang</strong>: Beli langsung
+                  </span>
+                  <span className="font-semibold text-emerald-800">
+                    🔧 <strong>Pasang</strong>: Termasuk usaha bongkar & pasang mekanik
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPromoOnly((v) => !v)}
+                  className={`px-3 py-1 rounded-lg font-bold border cursor-pointer transition-colors ${
+                    promoOnly
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-surface text-foreground border-border hover:border-primary"
+                  }`}
+                >
+                  🏷️ Promo / Update Harga ({allCatalogItems.filter((p: any) => Number(p.priceDeltaPercent || 0) !== 0).length})
+                </button>
+              </div>
+
+              {catalogBanner && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center justify-between gap-2">
+                  <span>{catalogBanner}</span>
+                  <button type="button" onClick={() => setCatalogBanner("")} className="cursor-pointer p-0.5">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Interactive Motor Matic vs Manual Blueprint Filter */}
+            <InteractiveBikeZoneFilter
+              transmission={bikeTransmission}
+              onTransmissionChange={setBikeTransmission}
+              activeZone={activeBikeZone}
+              onZoneChange={setActiveBikeZone}
+              zoneCounts={zoneCounts}
+              relatedProducts={relatedZoneProducts}
+              onSelectProduct={(rp) => handleDetailClick(rp)}
+            />
+
+            <div className="flex items-center justify-between text-xs text-muted">
+              <span>
+                Menampilkan <strong>{directCatalogFiltered.length}</strong> produk
+                {catSubCategory !== "Semua Jenis" ? ` (${catSubCategory})` : ""}
+              </span>
+              {(catSubCategory !== "Semua Jenis" || catMotorcycleId !== "all" || catSearchQuery || activeBikeZone !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatSubCategory("Semua Jenis");
+                    setCatMotorcycleId("all");
+                    setCatSearchQuery("");
+                    setActiveBikeZone("all");
+                  }}
+                  className="text-primary font-bold hover:underline cursor-pointer"
+                >
+                  Reset Filter Katalog
+                </button>
+              )}
+            </div>
+
+            {directCatalogFiltered.length === 0 ? (
+              <EmptyState message="Tidak ada barang yang cocok dengan pencarian atau filter motor ini." />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-5">
+                {directCatalogFiltered.map((part, idx) => (
+                  <SparepartCard
+                    key={part.id}
+                    part={part}
+                    index={idx}
+                    motorcycle={
+                      catMotorcycleId !== "all"
+                        ? motorcycles.find((m) => m.id === catMotorcycleId) || UNIVERSAL_MOTORCYCLE
+                        : UNIVERSAL_MOTORCYCLE
+                    }
+                    onBookingClick={handleBookingClick}
+                    onDetailClick={handleDetailClick}
+                    isStaff={isStaff}
+                    isAdmin={isAdmin}
+                    onAdminPriceSave={handleAdminQuickPriceUpdate}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ── WIZARD STEPPER & CONTENT (ONLY IN WIZARD MODE) ── */}
+      {browseMode === "wizard" && (
+      <>
       {/* ── Stepper Bar ── */}
       <section
         className="relative sticky top-[var(--nav-height)] z-40 bg-surface/95 backdrop-blur-sm border-b border-border shadow-sm"
@@ -1018,20 +1637,25 @@ export default function SparepartPage() {
                   onBookingClick={handleBookingClick}
                   onDetailClick={handleDetailClick}
                   recommendedParts={recommendedParts}
+                  isStaff={isStaff}
+                  isAdmin={isAdmin}
+                  onAdminPriceSave={handleAdminQuickPriceUpdate}
                 />
               </motion.div>
             )}
           </AnimatePresence>
         </div>
       </section>
+      </>
+      )}
 
-      {/* ── Floating Sticky Cart Checkout Bar ── */}
-      {cartItemCount > 0 && (
+      {/* ── Floating Sticky Cart Checkout Bar (Customer & Guest only, never Staff) ── */}
+      {!isStaff && cartItemCount > 0 && (
         <motion.aside
           initial={{ y: 60, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 60, opacity: 0 }}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[94%] max-w-lg"
+          className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg pb-[env(safe-area-inset-bottom,0px)]"
           aria-label="Keranjang Belanja Cepat"
         >
           <div className="bg-slate-900/95 text-white border-2 border-primary/50 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 backdrop-blur-md">
@@ -1044,7 +1668,7 @@ export default function SparepartPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold leading-tight text-white/90 truncate">
-                  {cartItemCount} Onderdil di Keranjang
+                  {cartItemCount} Produk di Keranjang
                 </p>
                 <p className="text-sm font-black text-amber-400 font-display">
                   {formatRupiah(cartSubtotal)}
@@ -1067,15 +1691,26 @@ export default function SparepartPage() {
         isOpen={detailModalOpen}
         onClose={handleDetailClose}
         part={detailModalPart}
-        motorcycle={selectedMotorcycle}
+        motorcycle={
+          selectedMotorcycle ||
+          (catMotorcycleId !== "all"
+            ? motorcycles.find((m) => m.id === catMotorcycleId) || UNIVERSAL_MOTORCYCLE
+            : UNIVERSAL_MOTORCYCLE)
+        }
         onBooking={handleBookingClick}
+        isStaff={isStaff}
       />
       <BookingModal
         isOpen={bookingModalOpen}
         onClose={handleBookingClose}
         onConfirm={handleBookingConfirm}
         part={bookingModalPart}
-        motorcycle={selectedMotorcycle}
+        motorcycle={
+          selectedMotorcycle ||
+          (catMotorcycleId !== "all"
+            ? motorcycles.find((m) => m.id === catMotorcycleId) || UNIVERSAL_MOTORCYCLE
+            : UNIVERSAL_MOTORCYCLE)
+        }
       />
     </div>
   );
@@ -1531,6 +2166,9 @@ function StepSpareparts({
   onBookingClick,
   onDetailClick,
   recommendedParts,
+  isStaff = false,
+  isAdmin = false,
+  onAdminPriceSave,
 }: {
   motorcycle: Motorcycle;
   spareparts: WizardSparepart[];
@@ -1546,6 +2184,9 @@ function StepSpareparts({
   onBookingClick: (part: WizardSparepart) => void;
   onDetailClick: (part: WizardSparepart) => void;
   recommendedParts: WizardSparepart[];
+  isStaff?: boolean;
+  isAdmin?: boolean;
+  onAdminPriceSave?: (productId: string, nextBasePrice: number) => Promise<void>;
 }) {
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement>(null);
@@ -1843,6 +2484,9 @@ function StepSpareparts({
                 motorcycle={motorcycle}
                 onBookingClick={onBookingClick}
                 onDetailClick={onDetailClick}
+                isStaff={isStaff}
+                isAdmin={isAdmin}
+                onAdminPriceSave={onAdminPriceSave}
               />
             ))
           )}
@@ -1954,13 +2598,54 @@ function SparepartCard({
   motorcycle,
   onBookingClick,
   onDetailClick,
+  isStaff = false,
+  isAdmin = false,
+  onAdminPriceSave,
 }: {
-  part: WizardSparepart;
+  part: any;
   index: number;
   motorcycle: Motorcycle;
-  onBookingClick: (part: WizardSparepart) => void;
-  onDetailClick: (part: WizardSparepart) => void;
+  onBookingClick: (part: any) => void;
+  onDetailClick: (part: any) => void;
+  isStaff?: boolean;
+  isAdmin?: boolean;
+  onAdminPriceSave?: (productId: string, nextBasePrice: number) => Promise<void>;
 }) {
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [draftBasePrice, setDraftBasePrice] = useState<string>(
+    String(part.basePrice ?? part.price ?? 0)
+  );
+  const [savingPrice, setSavingPrice] = useState(false);
+
+  const pricing = getRichProductDetails({
+    ...part,
+    price: part.basePrice ?? part.price ?? 0,
+  });
+  const takeawayPrice = part.takeawayPrice ?? pricing.takeawayPrice;
+  const installPrice = part.installPrice ?? pricing.installPrice;
+  const workshopPrice = part.workshopPrice ?? pricing.workshopPrice;
+  const priceDeltaPercent = Number(part.priceDeltaPercent || 0);
+  const partForCart: WizardSparepart = { ...part, price: takeawayPrice };
+
+  const effortCls =
+    pricing.effortLevel === "Sulit"
+      ? "bg-red-50 text-red-700 border-red-200"
+      : pricing.effortLevel === "Sedang"
+      ? "bg-amber-50 text-amber-800 border-amber-200"
+      : "bg-emerald-50 text-emerald-700 border-emerald-200";
+
+  const handleSaveCardPrice = async () => {
+    if (!onAdminPriceSave) return;
+    const val = Math.max(500, Math.round(parseFloat(draftBasePrice) || 0));
+    setSavingPrice(true);
+    try {
+      await onAdminPriceSave(part.id, val);
+      setEditingPrice(false);
+    } finally {
+      setSavingPrice(false);
+    }
+  };
+
   return (
     <motion.div
       variants={fadeUp}
@@ -1968,8 +2653,8 @@ function SparepartCard({
       className="
         group rounded-2xl overflow-hidden flex flex-col transition-all duration-300
         bg-surface border border-border
-        hover:bg-surface-hover hover:border-primary/20
-        hover:shadow-[0_4px_16px_rgba(184,134,11,0.08)]
+        hover:bg-surface-hover hover:border-primary/25
+        hover:shadow-[0_6px_20px_rgba(184,134,11,0.10)]
       "
     >
       {/* Product Image Area */}
@@ -1980,26 +2665,41 @@ function SparepartCard({
           background: categoryGradients[part.category] || 'linear-gradient(135deg, #fef9ef 0%, #f5f0e8 100%)',
         }}
       >
-        <span className="text-4xl group-hover:scale-110 transition-transform duration-500 select-none" aria-hidden="true">
-          {categoryIcons[part.category] || '📦'}
-        </span>
+        <SparepartIllustration
+          name={part.name}
+          category={part.category}
+          className="w-20 h-20 group-hover:scale-110 transition-transform duration-500 drop-shadow-sm"
+        />
 
-        {/* Badge */}
-        {part.badge && (
-          <div className={`absolute top-3 left-3 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide uppercase border ${badgeStyles[part.badge].bg} ${badgeStyles[part.badge].text} ${badgeStyles[part.badge].border}`}>
-            {badgeLabels[part.badge] || part.badge}
+        {/* Discount / Price Change Ribbon or Badge */}
+        {priceDeltaPercent < 0 ? (
+          <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-[10px] font-black tracking-wide uppercase border bg-emerald-600 text-white border-emerald-700 shadow-xs">
+            🏷️ DISKON {Math.abs(priceDeltaPercent)}%
           </div>
-        )}
+        ) : priceDeltaPercent > 0 ? (
+          <div className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-[10px] font-black tracking-wide uppercase border bg-amber-500 text-white border-amber-600 shadow-xs">
+            📈 NAIK +{priceDeltaPercent}%
+          </div>
+        ) : part.badge ? (
+          <div className={`absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase border ${badgeStyles[part.badge as SparepartBadge]?.bg || "bg-amber-50"} ${badgeStyles[part.badge as SparepartBadge]?.text || "text-amber-800"} ${badgeStyles[part.badge as SparepartBadge]?.border || "border-amber-200"}`}>
+            {badgeLabels[part.badge as SparepartBadge] || part.badge}
+          </div>
+        ) : null}
+
+        {/* Effort / Kesulitan badge */}
+        <div className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${effortCls}`}>
+          Pasang: {pricing.effortLevel}
+        </div>
 
         {/* Compatibility */}
-        <div className="absolute bottom-2 left-2 flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-700 text-[10px] font-bold shadow-xs">
+        <div className="absolute bottom-2 left-2 flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/95 border border-emerald-300 text-emerald-700 text-[10px] font-bold shadow-xs">
           <CheckCircle className="w-3 h-3 text-emerald-600" />
-          100% PASTI COCOK
+          {motorcycle.id === "universal-motorcycle" ? pricing.subCategory : `Cocok: ${motorcycle.name}`}
         </div>
 
         {/* View Detail overlay */}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface/80 backdrop-blur-sm text-foreground text-xs font-medium border border-border shadow-sm">
+          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface/90 backdrop-blur-sm text-foreground text-xs font-medium border border-border shadow-sm">
             <Eye className="w-3.5 h-3.5" />
             Lihat Detail
           </span>
@@ -2007,71 +2707,291 @@ function SparepartCard({
       </div>
 
       {/* Card Content */}
-      <div className="flex-1 p-4 flex flex-col gap-2.5">
+      <div className="flex-1 p-4 flex flex-col gap-2">
         {/* Category + Stock */}
-        <div className="flex items-center justify-between">
-          <span className="font-medium px-2 py-0.5 rounded text-[10px] tracking-wider uppercase text-muted bg-surface-hover border border-border">
-            {part.category}
+        <div className="flex items-center justify-between gap-1">
+          <span className="font-medium px-2 py-0.5 rounded text-[10px] tracking-wider uppercase text-muted bg-surface-hover border border-border truncate">
+            {pricing.subCategory}
           </span>
           {part.inStock ? (
-            <span className="flex items-center gap-1 font-bold text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
-              <CheckCircle className="w-3 h-3 text-emerald-600" />
-              Ada di Rak
-            </span>
+            part.lowStockWarning ? (
+              <span className="flex items-center gap-1 font-bold text-[10px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded shrink-0">
+                ⚠️ Sisa Sedikit • Chat WA
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 font-bold text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded shrink-0">
+                <CheckCircle className="w-3 h-3 text-emerald-600" />
+                Ada di Rak
+              </span>
+            )
           ) : (
-            <span className="flex items-center gap-1 font-bold text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
+            <span className="flex items-center gap-1 font-bold text-[10px] text-amber-600 bg-amber-50 px-2 py-0.5 rounded shrink-0">
               <XCircle className="w-3 h-3 text-amber-500" />
-              Bisa Dipesankan
+              Pesan Dulu
             </span>
           )}
         </div>
 
-        {/* Product info */}
-        <div className="flex-1">
+        {/* Product Name, Brand & Alias */}
+        <div className="space-y-1">
           <button
             onClick={() => onDetailClick(part)}
             className="text-left cursor-pointer"
             aria-label={`Lihat detail ${part.name}`}
           >
-            <h3 className="font-display font-bold text-sm text-foreground leading-tight group-hover:text-primary transition-colors">
+            <h3 className="font-display font-bold text-sm text-foreground leading-snug group-hover:text-primary transition-colors">
               {part.name}
             </h3>
           </button>
-          <p className="font-medium text-[11px] text-primary/60 mt-0.5">{part.brand}</p>
+          <p className="font-semibold text-[11px] text-primary/80">{part.brand}</p>
+          {pricing.aliases.length > 0 && (
+            <p className="text-[11px] font-semibold text-amber-800 bg-amber-50/90 border border-amber-200 rounded-md px-2 py-0.5 line-clamp-1">
+              Alias: {pricing.aliases.join(" / ")}
+            </p>
+          )}
         </div>
 
-        {/* Rating */}
-        <StarRating rating={part.rating} />
-
-        {/* Price */}
-        <div className="pt-2 border-t border-border">
-          <span className="font-display font-bold text-lg text-primary">
-            {formatRupiah(part.price)}
-          </span>
+        {/* Real Motorcycle Compatibility & Description */}
+        <div className="flex-1 space-y-1">
+          <p className="text-[11px] text-muted leading-relaxed line-clamp-2">
+            {part.description}
+          </p>
+          <p className="text-[11px] font-semibold text-foreground/90 flex items-start gap-1 leading-snug">
+            <Bike className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+            <span className="line-clamp-2">
+              {part.realCompatibility ||
+                (motorcycle.id === "universal-motorcycle"
+                  ? pricing.compatibleMotors.map((m) => m.name).join(", ") || "Motor Harian Honda/Yamaha/Suzuki"
+                  : `${motorcycle.brand} ${motorcycle.name}`)}
+            </span>
+          </p>
         </div>
+
+        {/* ROLE-AWARE HARGA DI BAGIAN UJUNG CARD */}
+        {!isStaff && part.askPriceViaWa ? (
+          <div className="pt-2.5 border-t border-border">
+            <a
+              href={`https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || "6281234567890"}?text=${encodeURIComponent(
+                `Halo Bengkel Bintang Uli Motor, saya ingin tanya harga resmi untuk produk: ${part.name}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Tanya Harga Resmi via WA</span>
+            </a>
+          </div>
+        ) : (
+        <div className={`pt-2.5 border-t border-border grid ${isStaff ? "grid-cols-3" : "grid-cols-2"} gap-1.5 text-center tabular-nums`}>
+          {isStaff && (
+            <div className="p-1.5 rounded-lg bg-blue-50/80 border border-blue-200">
+              <span className="text-[9px] font-bold uppercase text-blue-800 block leading-tight">
+                🏭 Bengkel
+              </span>
+              <span className="text-[9px] font-semibold text-blue-700 block">
+                +{pricing.workshopPercent}%
+              </span>
+              {part.previousWorkshopPrice && (
+                <span className="text-[9px] line-through text-muted block">
+                  {formatRupiah(part.previousWorkshopPrice)}
+                </span>
+              )}
+              <span className="font-display font-black text-[11px] text-blue-800 block mt-0.5">
+                {formatRupiah(workshopPrice)}
+              </span>
+            </div>
+          )}
+
+          <div className="p-1.5 rounded-lg bg-amber-50/80 border border-amber-200">
+            <span className="text-[9px] font-bold uppercase text-amber-900 block leading-tight">
+              🛍️ Bawa Pulang
+            </span>
+            {isStaff && (
+              <span className="text-[9px] font-semibold text-amber-800 block">
+                +{pricing.takeawayPercent}%
+              </span>
+            )}
+            {part.previousTakeawayPrice && (
+              <span className="text-[9px] line-through text-muted block">
+                {formatRupiah(part.previousTakeawayPrice)}
+              </span>
+            )}
+            <span className="font-display font-black text-xs text-amber-900 block mt-0.5">
+              {formatRupiah(takeawayPrice)}
+            </span>
+          </div>
+
+          <div className="p-1.5 rounded-lg bg-emerald-50 border border-emerald-300">
+            <span className="text-[9px] font-bold uppercase text-emerald-900 block leading-tight">
+              🔧 Pasang ({pricing.effortLevel})
+            </span>
+            {isStaff && (
+              <span className="text-[9px] font-semibold text-emerald-800 block">
+                +{pricing.installPercent}%
+              </span>
+            )}
+            {part.previousInstallPrice && (
+              <span className="text-[9px] line-through text-muted block">
+                {formatRupiah(part.previousInstallPrice)}
+              </span>
+            )}
+            <span className="font-display font-black text-xs text-emerald-800 block mt-0.5">
+              {formatRupiah(installPrice)}
+            </span>
+            {!isStaff && (
+              <span className="text-[9px] text-emerald-800/80 block leading-tight">
+                Estimasi normal
+              </span>
+            )}
+          </div>
+        </div>
+        )}
+
+        {/* Admin Price Change Log Strip on Card (Staff Only) */}
+        {isStaff && (
+          <div className="px-2 py-1 rounded-lg bg-surface-hover border border-border text-[10px] flex items-center justify-between gap-1">
+            <span className="text-muted">
+              Modal: <strong className="text-foreground">{formatRupiah(part.basePrice ?? part.price ?? 0)}</strong>
+            </span>
+            {priceDeltaPercent !== 0 && (
+              <span className={priceDeltaPercent < 0 ? "text-emerald-700 font-bold" : "text-amber-800 font-bold"}>
+                {priceDeltaPercent < 0 ? `Turun ${Math.abs(priceDeltaPercent)}%` : `Naik +${priceDeltaPercent}%`}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Admin Direct Quick Price Edit Drawer directly inside Catalog Card */}
+        {isAdmin && onAdminPriceSave && (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setDraftBasePrice(String(part.basePrice ?? part.price ?? 0));
+                setEditingPrice((v) => !v);
+              }}
+              className="w-full py-1.5 px-2.5 rounded-lg bg-primary-light hover:bg-primary hover:text-white text-primary border border-primary/30 text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              {editingPrice ? "Tutup Edit Harga" : "✏️ Edit Harga Langsung (Admin)"}
+            </button>
+
+            {editingPrice && (
+              <div className="p-2.5 rounded-xl bg-surface-hover border border-primary/30 space-y-2 text-[11px]">
+                <div className="flex flex-wrap gap-1">
+                  {[-10, -5].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() =>
+                        setDraftBasePrice(
+                          String(Math.max(500, Math.round((part.basePrice || 0) * (1 + pct / 100))))
+                        )
+                      }
+                      className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold cursor-pointer"
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftBasePrice(
+                        String(Math.max(500, (parseFloat(draftBasePrice) || 0) - 5000))
+                      )
+                    }
+                    className="px-1.5 py-0.5 rounded bg-red-50 border border-red-200 text-red-700 font-bold cursor-pointer"
+                  >
+                    -5rb
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftBasePrice(String((parseFloat(draftBasePrice) || 0) + 5000))
+                    }
+                    className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold cursor-pointer"
+                  >
+                    +5rb
+                  </button>
+                  {[5, 10].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() =>
+                        setDraftBasePrice(
+                          String(Math.round((part.basePrice || 0) * (1 + pct / 100)))
+                        )
+                      }
+                      className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-bold cursor-pointer"
+                    >
+                      +{pct}%
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="500"
+                    value={draftBasePrice}
+                    onChange={(e) => setDraftBasePrice(e.target.value)}
+                    className="w-full bg-surface border border-border rounded-lg px-2 py-1 text-xs font-bold"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingPrice}
+                    onClick={handleSaveCardPrice}
+                    className="btn-primary py-1 px-3 text-[11px] font-bold shrink-0 cursor-pointer"
+                  >
+                    {savingPrice ? "..." : "Simpan"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Actions */}
-        <div className="flex flex-col gap-2">
-          <CardAddToCartButton part={part} motorcycleName={`${motorcycle.brand} ${motorcycle.name}`} />
-          <div className="flex gap-2">
+        <div className="flex flex-col gap-1.5 pt-1">
+          {!isStaff && (
+            <CardAddToCartButton
+              part={partForCart}
+              motorcycleName={
+                motorcycle.id === "universal-motorcycle"
+                  ? "Bawa Pulang"
+                  : `${motorcycle.brand} ${motorcycle.name}`
+              }
+            />
+          )}
+          <div className="flex gap-1.5">
             <button
               onClick={() => onDetailClick(part)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 font-medium rounded-lg px-3 py-2 bg-surface-hover text-foreground hover:text-primary hover:bg-primary-light border border-border hover:border-primary/20 text-[11px] transition-all cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-1 font-medium rounded-lg px-2.5 py-2 bg-surface-hover text-foreground hover:text-primary hover:bg-primary-light border border-border hover:border-primary/20 text-[11px] transition-all cursor-pointer"
               id={`detail-btn-${part.id}`}
               aria-label={`Lihat detail ${part.name}`}
             >
               <Eye className="w-3.5 h-3.5" />
-              Detail
+              {isStaff ? "Detail 4 Harga" : "Detail"}
             </button>
-            <button
-              onClick={() => onBookingClick(part)}
-              className="flex-1 group/btn inline-flex items-center justify-center gap-1.5 font-semibold rounded-lg px-3 py-2 bg-surface-hover text-foreground hover:text-primary hover:bg-primary-light border border-border hover:border-primary/20 text-[11px] transition-all cursor-pointer"
-              id={`booking-btn-${part.id}`}
-              aria-label={`Booking service untuk ${part.name}`}
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              Booking
-            </button>
+            {isStaff ? (
+              <Link
+                href={isAdmin ? "/dashboard/admin/inventory" : "/dashboard/cashier/pos"}
+                className="flex-1 inline-flex items-center justify-center gap-1 font-semibold rounded-lg px-2.5 py-2 bg-surface-hover text-foreground hover:text-primary hover:bg-primary-light border border-border hover:border-primary/20 text-[11px] transition-all"
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                {isAdmin ? "Kelola Stok" : "Kasir POS"}
+              </Link>
+            ) : (
+              <button
+                onClick={() => onBookingClick(part)}
+                className="flex-1 group/btn inline-flex items-center justify-center gap-1 font-semibold rounded-lg px-2.5 py-2 bg-surface-hover text-foreground hover:text-primary hover:bg-primary-light border border-border hover:border-primary/20 text-[11px] transition-all cursor-pointer"
+                id={`booking-btn-${part.id}`}
+                aria-label={`Booking service untuk ${part.name}`}
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                Pasang
+              </button>
+            )}
           </div>
         </div>
       </div>

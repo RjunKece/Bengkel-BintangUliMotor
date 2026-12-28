@@ -244,7 +244,8 @@ export default function ReceiptPrintableView({
               <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-stone-600 mb-2">
                 A. Rincian Barang / Onderdil
               </h3>
-              <table className="w-full text-xs border-collapse">
+              <div className="overflow-x-auto -mx-1 px-1">
+              <table className="w-full min-w-[320px] text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-stone-300 text-stone-600">
                     <th className="py-1.5 text-left font-bold">Nama Barang</th>
@@ -264,6 +265,7 @@ export default function ReceiptPrintableView({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 
@@ -272,7 +274,8 @@ export default function ReceiptPrintableView({
               <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-stone-600 mb-2">
                 B. Rincian Jasa Servis & Biaya Pasang
               </h3>
-              <table className="w-full text-xs border-collapse">
+              <div className="overflow-x-auto -mx-1 px-1">
+              <table className="w-full min-w-[320px] text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-stone-300 text-stone-600">
                     <th className="py-1.5 text-left font-bold">Layanan / Keterangan</th>
@@ -305,6 +308,7 @@ export default function ReceiptPrintableView({
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </div>

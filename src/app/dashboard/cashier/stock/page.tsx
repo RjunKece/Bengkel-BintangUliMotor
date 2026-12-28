@@ -24,6 +24,7 @@ import { formatRupiah } from "@/data/motorcycles";
 import { toWibDateKey } from "@/lib/performanceLedger";
 import { getRichProductDetails } from "@/lib/productDetails";
 import ProductDetailModal from "@/components/ProductDetailModal";
+import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
 
 export default function CashierStockAndSalesPage() {
   const [activeMode, setActiveMode] = useState<"stock" | "history">("stock");
@@ -43,7 +44,7 @@ export default function CashierStockAndSalesPage() {
   });
 
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "empty" | "low" | "available">("all");
+  const [filter, setFilter] = useState<"all" | "empty" | "low" | "available" | "price_changed">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [historySearch, setHistorySearch] = useState("");
 
@@ -85,6 +86,10 @@ export default function CashierStockAndSalesPage() {
     fetchData();
   }, []);
 
+  useRealtimePriceSync(() => {
+    fetchData(selectedDate);
+  }, true);
+
   const handleDateChange = (nextDate: string) => {
     setSelectedDate(nextDate);
     fetchData(nextDate);
@@ -93,16 +98,26 @@ export default function CashierStockAndSalesPage() {
   const countEmpty = products.filter((p) => p.stock <= 0).length;
   const countLow = products.filter((p) => p.stock > 0 && p.stock <= p.minimumStock).length;
   const countAvailable = products.filter((p) => p.stock > p.minimumStock).length;
+  const countPriceChanged = products.filter(
+    (p) => p.previousPrice != null && p.previousPrice > 0 && p.previousPrice !== p.price
+  ).length;
 
   const filteredProducts = products.filter((p) => {
     if (filter === "empty" && p.stock > 0) return false;
     if (filter === "low" && !(p.stock > 0 && p.stock <= p.minimumStock)) return false;
     if (filter === "available" && p.stock <= p.minimumStock) return false;
+    if (
+      filter === "price_changed" &&
+      !(p.previousPrice != null && p.previousPrice > 0 && p.previousPrice !== p.price)
+    ) {
+      return false;
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       return (
         (p.name || "").toLowerCase().includes(q) ||
         (p.sku || "").toLowerCase().includes(q) ||
+        (p.aliases || "").toLowerCase().includes(q) ||
         (p.category?.name || "").toLowerCase().includes(q)
       );
     }
@@ -171,14 +186,14 @@ export default function CashierStockAndSalesPage() {
             href="/dashboard/cashier"
             className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-primary transition-colors mb-2 font-medium"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda Kasir
+            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda
           </Link>
           <h1 className="text-2xl md:text-3xl font-bold text-foreground font-display flex items-center gap-2.5">
             <Package className="w-7 h-7 text-primary" />
-            Stok Barang & History Penjualan
+            Stok &amp; Penjualan
           </h1>
           <p className="text-sm text-muted mt-1">
-            Cek stok & info detail spare part (letak bagian motor, harga, kecocokan) serta pantau rekap penjualan 1 hari kasir.
+            Cek stok &amp; info produk lengkap (letak di motor, harga, kecocokan) serta lihat daftar penjualan hari ini.
           </p>
         </div>
 
@@ -194,7 +209,7 @@ export default function CashierStockAndSalesPage() {
             }`}
           >
             <Package className="w-3.5 h-3.5" />
-            <span>1. Stok & Detail Barang ({products.length})</span>
+            <span>1. Stok &amp; Detail Produk ({products.length})</span>
           </button>
           <button
             type="button"
@@ -206,7 +221,7 @@ export default function CashierStockAndSalesPage() {
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>2. History Penjualan 1 Hari ({dailySummary.totalOrders})</span>
+            <span>2. Penjualan Hari Ini ({dailySummary.totalOrders})</span>
           </button>
         </div>
       </div>
@@ -379,6 +394,7 @@ export default function CashierStockAndSalesPage() {
             <div className="flex gap-2 flex-wrap">
               {[
                 { id: "all", label: `Semua (${products.length})` },
+                { id: "price_changed", label: `📈 Update Harga Admin (${countPriceChanged})` },
                 { id: "empty", label: `🔴 Habis (${countEmpty})` },
                 { id: "low", label: `🟡 Menipis (${countLow})` },
                 { id: "available", label: `🟢 Tersedia (${countAvailable})` },
@@ -397,7 +413,7 @@ export default function CashierStockAndSalesPage() {
               ))}
             </div>
 
-            <div className="relative min-w-[230px]">
+            <div className="relative w-full sm:w-auto sm:min-w-[230px]">
               <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -461,6 +477,18 @@ export default function CashierStockAndSalesPage() {
                         <span className={`badge text-[10px] px-2.5 py-0.5 ${badge.cls}`}>
                           {badge.label}
                         </span>
+                        {p.previousPrice != null && p.previousPrice > 0 && p.previousPrice !== p.price && (() => {
+                          const pct = Math.round((((p.price - p.previousPrice) / p.previousPrice) * 100) * 10) / 10;
+                          return (
+                            <span
+                              className={`badge text-[10px] px-2.5 py-0.5 ${
+                                pct < 0 ? "badge-green" : "badge-orange"
+                              }`}
+                            >
+                              {pct < 0 ? `🔻 Diskon Admin ${Math.abs(pct)}%` : `🔺 Naik Admin +${pct}%`} ({formatRupiah(p.previousPrice)} → {formatRupiah(p.price)})
+                            </span>
+                          );
+                        })()}
                         {adminStatusBadge && (
                           <span className={`badge text-[10px] px-2.5 py-0.5 ${adminStatusBadge.cls}`}>
                             {adminStatusBadge.label}
@@ -468,12 +496,23 @@ export default function CashierStockAndSalesPage() {
                         )}
                       </div>
                       <p className="text-xs text-muted">
-                        {p.sku || "Tanpa SKU"} • {p.category?.name || "Umum"} • Modal:{" "}
-                        <strong className="text-foreground">{formatRupiah(p.price)}</strong> • Umum (+20%):{" "}
-                        <strong className="text-emerald-700">{formatRupiah(rich.retailPriceUmum)}</strong>
+                        {p.sku || "Tanpa SKU"} • {rich.subCategory} • Modal:{" "}
+                        <strong className="text-foreground">{formatRupiah(p.price)}</strong> •{" "}
+                        <span className="text-blue-700 font-semibold">
+                          Bengkel (+{rich.workshopPercent}%): {formatRupiah(rich.workshopPrice)}
+                        </span>{" "}
+                        •{" "}
+                        <span className="text-amber-800 font-semibold">
+                          Bawa (+{rich.takeawayPercent}%): {formatRupiah(rich.takeawayPrice)}
+                        </span>{" "}
+                        •{" "}
+                        <span className="text-emerald-700 font-semibold">
+                          Pasang (+{rich.installPercent}%): {formatRupiah(rich.installPrice)}
+                        </span>
                       </p>
                       <p className="text-[11px] text-primary font-semibold">
                         {rich.areaIcon} Letak Motor: {rich.motorArea}
+                        {rich.aliases.length > 0 ? ` • Alias: ${rich.aliases.join(" / ")}` : ""}
                       </p>
                     </div>
 
@@ -593,7 +632,7 @@ export default function CashierStockAndSalesPage() {
               )}
             </div>
 
-            <div className="relative min-w-[230px]">
+            <div className="relative w-full sm:w-auto sm:min-w-[230px]">
               <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"

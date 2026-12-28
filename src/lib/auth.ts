@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 
-const secretKey = process.env.JWT_SECRET || 'dev-fallback-secret-set-jwt-secret-in-env';
+const secretKey = process.env.JWT_SECRET || 'bintang_uji_motor_super_secret_key_2026_xoxo';
 const key = new TextEncoder().encode(secretKey);
 
 export type SessionPayload = {
@@ -60,7 +60,13 @@ export async function verifySession() {
 
 export async function deleteSession() {
   const cookieStore = await cookies();
-  cookieStore.delete('session');
+  cookieStore.set('session', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 0,
+    path: '/',
+    sameSite: 'lax',
+  });
 }
 
 export async function hashPassword(password: string) {

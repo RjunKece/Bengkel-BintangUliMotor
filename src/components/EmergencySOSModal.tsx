@@ -14,12 +14,14 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import { useAuth } from "@/context/AuthContext";
 
 const BENGKEL_WA = process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || "6281234567890";
 const BENGKEL_PHONE = "0812-3456-7890";
 
 export default function EmergencySOSModal() {
   const pathname = usePathname();
+  const { user } = useAuth();
   const { theme } = useTheme();
   const isModern = (theme as string) === "modern";
 
@@ -35,8 +37,11 @@ export default function EmergencySOSModal() {
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [locationError, setLocationError] = useState("");
 
-  // Jangan tampilkan tombol darurat di halaman kerja internal (Dashboard Admin / Worker)
-  const isInternalDashboard = pathname?.startsWith("/dashboard/admin") || pathname?.startsWith("/dashboard/worker");
+  // Jangan tampilkan tombol darurat di halaman internal staf ATAU saat sedang login sebagai Admin/Kasir
+  const isInternalDashboard =
+    pathname?.startsWith("/dashboard") ||
+    user?.role === "admin" ||
+    user?.role === "cashier";
 
   // Lock body scroll saat modal aktif agar hemat resource & tidak loncat
   useEffect(() => {
@@ -117,7 +122,7 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
   return (
     <>
       {/* ── Floating SOS Button (GPU Accelerated & Smooth) ── */}
-      <div className="fixed bottom-6 left-6 z-40 transform-gpu">
+      <div className="fixed bottom-24 sm:bottom-6 left-4 sm:left-6 z-40 transform-gpu">
         <button
           type="button"
           onClick={() => setIsOpen(true)}

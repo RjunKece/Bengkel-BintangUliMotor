@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { LogIn, Wrench } from "lucide-react";
+import { clearClientWorkshopStorage } from "@/context/AuthContext";
 
 function LoginForm() {
   const router = useRouter();
@@ -34,11 +35,12 @@ function LoginForm() {
         throw new Error(data.error || "Gagal masuk");
       }
 
-      // Set flag so the landing page shows a welcome toast
+      // Wipe any stale previous guest/session browser state before switching into authenticated session
+      clearClientWorkshopStorage(false);
+      localStorage.removeItem("bintang-uli-cart:guest");
       sessionStorage.setItem("login_success", "1");
 
-      router.push(data.redirect || "/");
-      router.refresh();
+      window.location.replace(data.redirect || "/");
     } catch (err: any) {
       setError(err.message);
     } finally {

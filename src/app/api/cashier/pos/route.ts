@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifySession } from '@/lib/auth';
 import { getWeekBounds, toWibDateKey, parseWibDateKey } from '@/lib/performanceLedger';
+import { getProductPricingTiers } from '@/lib/productDetails';
 
 export async function GET() {
   try {
@@ -17,6 +18,10 @@ export async function GET() {
           category: true,
           compatibleMotorcycles: {
             include: { brand: true, transmission: true },
+          },
+          priceHistories: {
+            orderBy: { createdAt: 'desc' },
+            take: 3,
           },
         },
         orderBy: { name: 'asc' },
@@ -118,6 +123,7 @@ export async function POST(req: Request) {
 
     const result = await prisma.$transaction(async (tx) => {
       let itemsSubtotal = 0;
+      let catalogWorkshopMarkup = 0;
       const resolvedOrderItems: { productId: string; quantity: number; unitPrice: number }[] = [];
       const inventoryUpdates: { productId: string; quantity: number; previousStock: number }[] = [];
       const receiptCatalogItems: Array<{
@@ -132,7 +138,10 @@ export async function POST(req: Request) {
       // 1. Catalog items
       for (const item of items) {
         const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
-        const product = await tx.product.findUnique({ where: { id: item.productId } });
+        const product = await tx.product.findUnique({
+          where: { id: item.productId },
+          include: { category: true },
+        });
         if (!product || !product.isActive) {
           throw new Error('Produk tidak ditemukan atau tidak aktif');
         }
@@ -142,6 +151,8 @@ export async function POST(req: Request) {
         const unitPrice = product.price;
         const sub = unitPrice * qty;
         itemsSubtotal += sub;
+        const tiers = getProductPricingTiers(product);
+        catalogWorkshopMarkup += Math.round((sub * tiers.workshopPercent) / 100);
         resolvedOrderItems.push({ productId: product.id, quantity: qty, unitPrice });
         inventoryUpdates.push({ productId: product.id, quantity: qty, previousStock: product.stock });
         receiptCatalogItems.push({
@@ -155,6 +166,7 @@ export async function POST(req: Request) {
       }
 
       // 2. Manual sparepart items
+      let manualSubtotal = 0;
       const cleanManualItems: Array<{ name: string; quantity: number; unitPrice: number; subtotal: number }> = [];
       for (const m of manualItems) {
         if (!m.name?.trim()) continue;
@@ -162,17 +174,35 @@ export async function POST(req: Request) {
         const price = Math.max(0, parseFloat(m.unitPrice) || 0);
         const sub = qty * price;
         itemsSubtotal += sub;
+        manualSubtotal += sub;
         cleanManualItems.push({ name: m.name.trim(), quantity: qty, unitPrice: price, subtotal: sub });
       }
 
-      // 3. Markup percentage on parts (Umum 20% vs Sesama Bengkel 10% vs Normal 0%)
+      // 3. Markup percentage on parts (Umum 20% vs Sesama Bengkel per-product 5-10% vs Normal 0%)
+      const hasExplicitMarkup =
+        markupPercent !== undefined && markupPercent !== null && String(markupPercent).trim() !== '';
+      const usePerProductWorkshop = cleanBuyerType === 'bengkel' && !hasExplicitMarkup;
+
       const defaultMarkup =
         cleanBuyerType === 'bengkel' ? 10 : cleanBuyerType === 'normal' ? 0 : 20;
-      const effectiveMarkupPct =
-        markupPercent !== undefined && markupPercent !== null
-          ? Math.min(200, Math.max(0, parseFloat(markupPercent) || 0))
-          : defaultMarkup;
-      const markupAmount = itemsSubtotal > 0 ? Math.round((itemsSubtotal * effectiveMarkupPct) / 100) : 0;
+      const markupAmount = usePerProductWorkshop
+        ? catalogWorkshopMarkup + Math.round((manualSubtotal * 10) / 100)
+        : itemsSubtotal > 0
+        ? Math.round(
+            (itemsSubtotal *
+              (hasExplicitMarkup
+                ? Math.min(200, Math.max(0, parseFloat(markupPercent) || 0))
+                : defaultMarkup)) /
+              100
+          )
+        : 0;
+      const effectiveMarkupPct = usePerProductWorkshop
+        ? itemsSubtotal > 0
+          ? Math.round((markupAmount / itemsSubtotal) * 1000) / 10
+          : 8
+        : hasExplicitMarkup
+        ? Math.min(200, Math.max(0, parseFloat(markupPercent) || 0))
+        : defaultMarkup;
       const itemsWithMarkup = itemsSubtotal + markupAmount;
 
       // 4. Services & difficulty installation fee (ONLY in 'service' mode)

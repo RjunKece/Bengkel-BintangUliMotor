@@ -14,15 +14,12 @@ import {
   Calendar,
   Bell,
   LogOut,
-  Home,
   Package,
   Briefcase,
   ClipboardList,
   Users,
-  Car,
-  Settings,
-  FileText,
   ShoppingBag,
+  ShoppingCart,
   LayoutDashboard,
   MessageSquare,
 } from "lucide-react";
@@ -30,13 +27,85 @@ import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 
 /* ─────────────────────────────────────────────
-   NAV LINK DATA
+   ROLE-BASED NAVIGATION CONFIG
+   Strict separation between Guest, Buyer, Cashier, & Admin
    ───────────────────────────────────────────── */
 const publicLinks = [
   { href: "/", label: "Beranda" },
-  { href: "/sparepart", label: "Onderdil" },
-  { href: "/booking", label: "Booking Servis" },
+  { href: "/sparepart", label: "Produk" },
+  { href: "/booking", label: "Layanan" },
+  { href: "/cek-nota", label: "Cek Nota" },
 ];
+
+const adminTopLinks = [
+  { href: "/dashboard/admin", label: "Beranda Pemilik" },
+  { href: "/sparepart", label: "Produk & Harga" },
+  { href: "/dashboard/admin/inventory", label: "Stok & Belanja" },
+  { href: "/dashboard/admin/recap", label: "Catatan Kerja" },
+];
+
+const cashierTopLinks = [
+  { href: "/dashboard/cashier", label: "Beranda Kasir" },
+  { href: "/dashboard/cashier/pos", label: "Kasir & Nota" },
+  { href: "/sparepart", label: "Produk 4 Harga" },
+  { href: "/dashboard/cashier/requests", label: "Pesanan & Layanan" },
+];
+
+function getRoleNavConfig(role?: string | null) {
+  if (role === "admin") {
+    return {
+      roleLabel: "Pemilik / Admin",
+      isStaff: true,
+      topLinks: adminTopLinks,
+      bellHref: "/dashboard/admin/notifications",
+      dashboardHref: "/dashboard/admin",
+      dashboardLabel: "Dashboard Pemilik",
+      menuLinks: [
+        { href: "/dashboard/admin/profile", label: "Profil Saya", icon: User },
+        { href: "/dashboard/admin/inventory", label: "Stok & Belanja", icon: Package },
+        { href: "/dashboard/admin/recap", label: "Catatan Kerja", icon: Briefcase },
+        { href: "/dashboard/admin/feedback", label: "Saran Pelanggan", icon: MessageSquare },
+        { href: "/dashboard/admin/users", label: "Daftar Akun", icon: Users },
+        { href: "/dashboard/admin/notifications", label: "Notifikasi", icon: Bell },
+      ],
+    };
+  }
+
+  if (role === "cashier") {
+    return {
+      roleLabel: "Kasir Bengkel",
+      isStaff: true,
+      topLinks: cashierTopLinks,
+      bellHref: "/dashboard/cashier/notifications",
+      dashboardHref: "/dashboard/cashier",
+      dashboardLabel: "Dashboard Kasir",
+      menuLinks: [
+        { href: "/dashboard/cashier/profile", label: "Profil Saya", icon: User },
+        { href: "/dashboard/cashier/pos", label: "Kasir & Nota", icon: ShoppingCart },
+        { href: "/dashboard/cashier/requests", label: "Pesanan & Layanan", icon: ClipboardList },
+        { href: "/dashboard/cashier/stock", label: "Stok & Penjualan", icon: Package },
+        { href: "/dashboard/cashier/performance", label: "Catatan Kerja", icon: Briefcase },
+        { href: "/dashboard/cashier/notifications", label: "Notifikasi", icon: Bell },
+      ],
+    };
+  }
+
+  return {
+    roleLabel: "Pembeli",
+    isStaff: false,
+    topLinks: publicLinks,
+    bellHref: "/account/notifications",
+    dashboardHref: "/account",
+    dashboardLabel: "",
+    menuLinks: [
+      { href: "/account/profile", label: "Profil Saya", icon: User },
+      { href: "/account/orders", label: "Pesanan Produk", icon: Receipt },
+      { href: "/account/bookings", label: "Jadwal Layanan", icon: Calendar },
+      { href: "/account/feedback", label: "Saran & Masukan", icon: MessageSquare },
+      { href: "/account/notifications", label: "Notifikasi", icon: Bell },
+    ],
+  };
+}
 
 function isLinkActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -46,9 +115,9 @@ function isLinkActive(pathname: string, href: string): boolean {
 /* ─────────────────────────────────────────────
    LOGO
    ───────────────────────────────────────────── */
-function BengkelLogo() {
+function BengkelLogo({ homeHref = "/" }: { homeHref?: string }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5 group shrink-0" id="nav-logo">
+    <Link href={homeHref} className="flex items-center gap-2.5 group shrink-0" id="nav-logo">
       <motion.div
         className="relative flex items-center justify-center"
         whileHover={{ rotate: 8, scale: 1.08 }}
@@ -71,7 +140,7 @@ function BengkelLogo() {
 }
 
 /* ─────────────────────────────────────────────
-   CART BUTTON
+   CART BUTTON (Public & Buyer only)
    ───────────────────────────────────────────── */
 function CartButton() {
   const { getItemCount, toggleCart } = useCart();
@@ -99,12 +168,12 @@ function CartButton() {
 }
 
 /* ─────────────────────────────────────────────
-   NOTIFICATION BELL (icon-only in navbar)
+   NOTIFICATION BELL (Routes to actor's own notifications)
    ───────────────────────────────────────────── */
-function NotificationBell() {
+function NotificationBell({ href }: { href: string }) {
   return (
     <Link
-      href="/account/notifications"
+      href={href}
       className="relative p-2 rounded-lg hover:bg-surface-hover text-foreground/60 hover:text-foreground transition-colors"
       aria-label="Notifikasi"
       id="nav-notification-bell"
@@ -116,10 +185,10 @@ function NotificationBell() {
 
 /* ─────────────────────────────────────────────
    PROFILE DROPDOWN
-   Contains all account links + logout
    ───────────────────────────────────────────── */
 function ProfileDropdown({ user }: { user: { name: string; role: string } }) {
   const [open, setOpen] = useState(false);
+  const { logout } = useAuth();
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
 
@@ -140,37 +209,7 @@ function ProfileDropdown({ user }: { user: { name: string; role: string } }) {
     .toUpperCase()
     .slice(0, 2);
 
-  const roleLabel =
-    user.role === "buyer"
-      ? "Pembeli"
-      : user.role === "cashier"
-      ? "Kasir"
-      : "Admin";
-
-  /* Dropdown menu items based on role */
-  const profileHref =
-    user.role === "admin"
-      ? "/dashboard/admin/profile"
-      : user.role === "cashier"
-      ? "/dashboard/cashier/profile"
-      : "/account/profile";
-
-  const accountLinks = [
-    { href: profileHref, label: "Profil Saya", icon: User },
-    { href: "/account/orders", label: "Pesanan Saya", icon: Receipt },
-    { href: "/account/bookings", label: "Jadwal Servis", icon: Calendar },
-    { href: "/account/feedback", label: "Beri Masukan", icon: MessageSquare },
-    { href: "/account/notifications", label: "Notifikasi", icon: Bell },
-  ];
-
-  /* Dashboard link — always shown but routes differ by role */
-  const showDashboard = user.role === "cashier" || user.role === "admin";
-  const dashboardHref =
-    user.role === "admin"
-      ? "/dashboard/admin"
-      : user.role === "cashier"
-      ? "/dashboard/cashier"
-      : "/account";
+  const navConfig = getRoleNavConfig(user.role);
 
   return (
     <div className="relative" ref={ref}>
@@ -182,9 +221,16 @@ function ProfileDropdown({ user }: { user: { name: string; role: string } }) {
         <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shadow-sm">
           {initials}
         </div>
-        <span className="hidden md:block text-sm font-medium text-foreground max-w-[120px] truncate">
-          {user.name}
-        </span>
+        <div className="hidden md:block text-left">
+          <span className="text-sm font-medium text-foreground max-w-[120px] truncate block leading-tight">
+            {user.name}
+          </span>
+          {navConfig.isStaff && (
+            <span className="text-[10px] font-bold text-primary uppercase tracking-wider block leading-tight">
+              {navConfig.roleLabel}
+            </span>
+          )}
+        </div>
         <ChevronDown
           className={`w-4 h-4 text-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
@@ -202,12 +248,29 @@ function ProfileDropdown({ user }: { user: { name: string; role: string } }) {
             {/* User info header */}
             <div className="px-4 py-3 border-b border-border">
               <p className="text-sm font-semibold text-foreground truncate">{user.name}</p>
-              <p className="text-xs text-muted">{roleLabel}</p>
+              <p className="text-xs text-primary font-semibold">{navConfig.roleLabel}</p>
             </div>
 
-            {/* Account links */}
+            {/* Dashboard shortcut first for staff */}
+            {navConfig.isStaff && (
+              <>
+                <div className="py-1.5">
+                  <Link
+                    href={navConfig.dashboardHref}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-amber-800 bg-amber-50/70 hover:bg-amber-100/70 transition-colors"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-primary" />
+                    <span>{navConfig.dashboardLabel}</span>
+                  </Link>
+                </div>
+                <div className="dropdown-divider" />
+              </>
+            )}
+
+            {/* Strict Role-Scoped Account/Work links */}
             <div className="py-1.5">
-              {accountLinks.map((item) => {
+              {navConfig.menuLinks.map((item) => {
                 const active = pathname.startsWith(item.href);
                 return (
                   <Link
@@ -227,35 +290,20 @@ function ProfileDropdown({ user }: { user: { name: string; role: string } }) {
               })}
             </div>
 
-            {/* Dashboard link for worker/admin */}
-            {showDashboard && (
-              <>
-                <div className="dropdown-divider" />
-                <div className="py-1.5">
-                  <Link
-                    href={dashboardHref}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm text-foreground/80 hover:text-foreground hover:bg-surface-hover transition-colors"
-                  >
-                    <LayoutDashboard className="w-4 h-4 text-muted" />
-                    <span>Dashboard {roleLabel}</span>
-                  </Link>
-                </div>
-              </>
-            )}
-
             {/* Logout */}
             <div className="dropdown-divider" />
             <div className="py-1.5">
-              <form action="/api/auth/logout" method="POST">
-                <button
-                  type="submit"
-                  className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Keluar</span>
-                </button>
-              </form>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  logout();
+                }}
+                className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Keluar</span>
+              </button>
             </div>
           </motion.div>
         )}
@@ -278,41 +326,13 @@ function MobileMenu({
   pathname: string;
   user: any;
 }) {
-  const roleLabel =
-    user?.role === "buyer"
-      ? "Pembeli"
-      : user?.role === "cashier"
-      ? "Kasir"
-      : "Admin";
-
-  const mobileProfileHref =
-    user?.role === "admin"
-      ? "/dashboard/admin/profile"
-      : user?.role === "cashier"
-      ? "/dashboard/cashier/profile"
-      : "/account/profile";
-
-  const accountLinks = [
-    { href: mobileProfileHref, label: "Profil Saya", icon: User },
-    { href: "/account/orders", label: "Pesanan Saya", icon: Receipt },
-    { href: "/account/bookings", label: "Jadwal Servis", icon: Calendar },
-    { href: "/account/feedback", label: "Beri Masukan", icon: MessageSquare },
-    { href: "/account/notifications", label: "Notifikasi", icon: Bell },
-  ];
-
-  const showDashboard = user && (user.role === "cashier" || user.role === "admin");
-  const dashboardHref =
-    user?.role === "admin"
-      ? "/dashboard/admin"
-      : user?.role === "cashier"
-      ? "/dashboard/cashier"
-      : "/account";
+  const { logout } = useAuth();
+  const navConfig = getRoleNavConfig(user?.role);
 
   return (
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop */}
           <motion.div
             className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
             initial={{ opacity: 0 }}
@@ -321,15 +341,13 @@ function MobileMenu({
             onClick={onClose}
           />
 
-          {/* Panel */}
           <motion.nav
-            className="fixed top-0 right-0 z-50 h-full w-72 lg:hidden flex flex-col bg-surface border-l border-border"
+            className="fixed top-0 right-0 z-50 h-full w-72 max-w-[85vw] lg:hidden flex flex-col bg-surface border-l border-border"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
           >
-            {/* Close */}
             <div className="flex justify-end p-5">
               <button
                 onClick={onClose}
@@ -341,21 +359,21 @@ function MobileMenu({
               </button>
             </div>
 
-            {/* Main Nav Links */}
+            {/* Main Nav Links (Role-Scoped) */}
             <div className="flex flex-col gap-1 px-4">
-              {publicLinks.map((link, i) => {
+              {navConfig.topLinks.map((link, i) => {
                 const active = isLinkActive(pathname, link.href);
                 return (
                   <motion.div
                     key={link.href}
                     initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.07 }}
+                    transition={{ delay: i * 0.05 }}
                   >
                     <Link
                       href={link.href}
                       onClick={onClose}
-                      className={`block px-4 py-3.5 rounded-xl font-medium transition-all text-lg ${
+                      className={`block px-4 py-3 rounded-xl font-medium transition-all text-base ${
                         active
                           ? "text-amber-700 bg-amber-50 border-l-4 border-amber-500 font-bold"
                           : "text-foreground hover:bg-amber-50/60 hover:text-amber-700"
@@ -371,12 +389,22 @@ function MobileMenu({
 
             {/* Account links for logged in users */}
             {user && (
-              <div className="px-4 mt-6">
+              <div className="px-4 mt-5 overflow-y-auto flex-1">
                 <p className="text-xs uppercase tracking-widest font-semibold text-muted mb-2 px-4">
-                  Akun Saya
+                  {navConfig.isStaff ? `Menu ${navConfig.roleLabel}` : "Akun Saya"}
                 </p>
                 <div className="flex flex-col gap-0.5">
-                  {accountLinks.map((item) => {
+                  {navConfig.isStaff && (
+                    <Link
+                      href={navConfig.dashboardHref}
+                      onClick={onClose}
+                      className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-amber-50 text-amber-800 font-bold mb-1"
+                    >
+                      <LayoutDashboard className="w-4 h-4 text-primary" />
+                      <span className="text-sm">{navConfig.dashboardLabel}</span>
+                    </Link>
+                  )}
+                  {navConfig.menuLinks.map((item) => {
                     const active = pathname.startsWith(item.href);
                     return (
                       <Link
@@ -394,23 +422,12 @@ function MobileMenu({
                       </Link>
                     );
                   })}
-
-                  {showDashboard && (
-                    <Link
-                      href={dashboardHref}
-                      onClick={onClose}
-                      className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-foreground/80 hover:bg-amber-50/60 hover:text-amber-700 transition-colors"
-                    >
-                      <LayoutDashboard className="w-4 h-4 text-muted" />
-                      <span className="text-sm font-medium">Dashboard {roleLabel}</span>
-                    </Link>
-                  )}
                 </div>
               </div>
             )}
 
             {/* Bottom: Auth */}
-            <div className="px-4 mt-auto pb-6">
+            <div className="px-4 mt-auto pb-6 pt-3">
               {user ? (
                 <div className="border-t border-border pt-4">
                   <div className="flex items-center gap-3 mb-4 px-4">
@@ -419,17 +436,19 @@ function MobileMenu({
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-foreground truncate">{user.name}</p>
-                      <p className="text-xs text-muted">{roleLabel}</p>
+                      <p className="text-xs text-primary font-semibold">{navConfig.roleLabel}</p>
                     </div>
                   </div>
-                  <form action="/api/auth/logout" method="POST" className="w-full">
-                    <button
-                      type="submit"
-                      className="w-full text-center px-4 py-2.5 rounded-xl font-medium bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition-colors cursor-pointer"
-                    >
-                      Keluar
-                    </button>
-                  </form>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      logout();
+                    }}
+                    className="w-full text-center px-4 py-2.5 rounded-xl font-medium bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition-colors cursor-pointer"
+                  >
+                    Keluar
+                  </button>
                 </div>
               ) : (
                 <div className="flex flex-col gap-2 border-t border-border pt-4">
@@ -465,9 +484,11 @@ export default function Navbar() {
   const pathname = usePathname();
   const { user, isLoading } = useAuth();
 
-  // Don't show Navbar on dashboard pages (Worker/Admin have their own nav)
+  // Dashboard routes use DashboardLayout's own sticky staff bar
   const isDashboardPage = pathname.startsWith("/dashboard");
   if (isDashboardPage) return null;
+
+  const navConfig = getRoleNavConfig(user?.role);
 
   return (
     <div className="sticky top-0 z-50 w-full bg-nav-bg">
@@ -479,12 +500,11 @@ export default function Navbar() {
         className="w-full flex items-center justify-between px-5 md:px-8 lg:px-12 bg-nav-bg border-b-2 border-nav-border shadow-sm"
         style={{ height: "var(--nav-height)" }}
       >
-        {/* ── Left: Logo ── */}
-        <BengkelLogo />
+        <BengkelLogo homeHref={navConfig.isStaff ? navConfig.dashboardHref : "/"} />
 
-        {/* ── Center: Main nav links (only 3 items — always fits) ── */}
+        {/* Center nav strictly matches role (Guest/Buyer vs Admin vs Cashier) */}
         <nav className="hidden lg:flex items-center gap-1 mx-8" id="desktop-nav">
-          {publicLinks.map((link) => {
+          {navConfig.topLinks.map((link) => {
             const active = isLinkActive(pathname, link.href);
             return (
               <Link
@@ -510,20 +530,16 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* ── Right: Icons + Profile ── */}
+        {/* Right: Icons + Profile */}
         <div className="flex items-center gap-1">
-          {/* Cart */}
-          <CartButton />
+          {/* Customer Cart shown ONLY for Guest & Buyer, NEVER for Admin or Cashier */}
+          {!navConfig.isStaff && <CartButton />}
 
-          {/* Desktop-only actions */}
           <div className="hidden lg:flex items-center gap-1">
-            {/* Notification bell (only when logged in) */}
-            {!isLoading && user && <NotificationBell />}
+            {!isLoading && user && <NotificationBell href={navConfig.bellHref} />}
 
-            {/* Separator */}
             <div className="w-px h-5 bg-border mx-2" aria-hidden="true" />
 
-            {/* Auth area */}
             {isLoading ? (
               <div className="w-20 h-8" />
             ) : user ? (
@@ -546,7 +562,6 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* Mobile hamburger */}
           <button
             onClick={() => setMobileOpen(true)}
             className="lg:hidden p-2 rounded-xl hover:bg-surface-hover text-foreground/80 hover:text-foreground transition-all cursor-pointer ml-1"
@@ -558,7 +573,6 @@ export default function Navbar() {
         </div>
       </motion.header>
 
-      {/* Mobile slide-out menu */}
       <MobileMenu
         isOpen={mobileOpen}
         onClose={() => setMobileOpen(false)}

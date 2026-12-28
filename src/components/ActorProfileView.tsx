@@ -461,16 +461,16 @@ export default function ActorProfileView({
             {user.role === "buyer" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <Link href="/sparepart" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Package className="w-4 h-4 text-primary shrink-0" /> Beli Onderdil
+                  <Package className="w-4 h-4 text-primary shrink-0" /> Lihat Produk
                 </Link>
                 <Link href="/booking" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Calendar className="w-4 h-4 text-primary shrink-0" /> Booking Servis
+                  <Calendar className="w-4 h-4 text-primary shrink-0" /> Pesan Layanan
                 </Link>
                 <Link href="/account/orders" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Receipt className="w-4 h-4 text-primary shrink-0" /> Pesanan Saya
+                  <Receipt className="w-4 h-4 text-primary shrink-0" /> Pesanan Produk
                 </Link>
                 <Link href="/account/feedback" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <MessageSquare className="w-4 h-4 text-primary shrink-0" /> Beri Masukan
+                  <MessageSquare className="w-4 h-4 text-primary shrink-0" /> Saran &amp; Masukan
                 </Link>
               </div>
             )}
@@ -478,16 +478,16 @@ export default function ActorProfileView({
             {user.role === "cashier" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <Link href="/dashboard/cashier/pos" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <ShoppingCart className="w-4 h-4 text-primary shrink-0" /> Catat & Nota (PDF/QR)
+                  <ShoppingCart className="w-4 h-4 text-primary shrink-0" /> Kasir &amp; Nota
+                </Link>
+                <Link href="/dashboard/cashier/requests" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
+                  <Calendar className="w-4 h-4 text-primary shrink-0" /> Pesanan &amp; Layanan ({roleStats.pendingBookingsCount ?? 0})
                 </Link>
                 <Link href="/dashboard/cashier/stock" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Package className="w-4 h-4 text-primary shrink-0" /> Cek & Lapor Stok
-                </Link>
-                <Link href="/dashboard/cashier/bookings" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Calendar className="w-4 h-4 text-primary shrink-0" /> Antrean Servis ({roleStats.pendingBookingsCount ?? 0})
+                  <Package className="w-4 h-4 text-primary shrink-0" /> Stok &amp; Penjualan
                 </Link>
                 <Link href="/dashboard/cashier/performance" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Briefcase className="w-4 h-4 text-primary shrink-0" /> Upload Kinerja Karyawan
+                  <Briefcase className="w-4 h-4 text-primary shrink-0" /> Catatan Kerja
                 </Link>
               </div>
             )}
@@ -495,16 +495,16 @@ export default function ActorProfileView({
             {user.role === "admin" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <Link href="/dashboard/admin/inventory" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Package className="w-4 h-4 text-primary shrink-0" /> Stok & Restock (.xlsx)
+                  <Package className="w-4 h-4 text-primary shrink-0" /> Stok &amp; Belanja (.xlsx)
                 </Link>
                 <Link href="/dashboard/admin/recap" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Briefcase className="w-4 h-4 text-primary shrink-0" /> Kinerja Karyawan
+                  <Briefcase className="w-4 h-4 text-primary shrink-0" /> Catatan Kerja
                 </Link>
                 <Link href="/dashboard/admin/feedback" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <MessageSquare className="w-4 h-4 text-primary shrink-0" /> Masukan ({roleStats.newFeedbackCount ?? 0} baru)
+                  <MessageSquare className="w-4 h-4 text-primary shrink-0" /> Saran ({roleStats.newFeedbackCount ?? 0} baru)
                 </Link>
                 <Link href="/dashboard/admin/users" className="p-3.5 rounded-xl bg-surface-hover hover:bg-primary-light border border-border flex items-center gap-2.5 text-xs font-bold">
-                  <Users className="w-4 h-4 text-primary shrink-0" /> Kelola Akun ({roleStats.staffCount ?? 0} staf)
+                  <Users className="w-4 h-4 text-primary shrink-0" /> Daftar Akun ({roleStats.staffCount ?? 0} staf)
                 </Link>
               </div>
             )}

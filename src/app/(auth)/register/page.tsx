@@ -4,6 +4,7 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { UserPlus, Wrench } from "lucide-react";
+import { clearClientWorkshopStorage } from "@/context/AuthContext";
 
 function RegisterForm() {
   const router = useRouter();
@@ -48,12 +49,11 @@ function RegisterForm() {
         throw new Error(data.error || "Gagal mendaftar");
       }
 
-      // Set flag so the landing page shows a welcome toast
+      clearClientWorkshopStorage(false);
+      localStorage.removeItem("bintang-uli-cart:guest");
       sessionStorage.setItem("login_success", "1");
 
-      // Redirect to returnUrl or home after registration
-      router.push(returnUrl || data.redirect || "/");
-      router.refresh();
+      window.location.replace(returnUrl || data.redirect || "/");
     } catch (err: any) {
       setError(err.message);
     } finally {

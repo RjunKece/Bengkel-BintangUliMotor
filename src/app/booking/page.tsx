@@ -505,7 +505,7 @@ function BookingContent() {
               `}
             >
               <CalendarDays className={isModern ? "w-3.5 h-3.5" : "w-4 h-4"} />
-              {isModern ? "Book a Service" : "Booking Service"}
+              {isModern ? "Layanan Bengkel" : "Layanan Servis Bengkel"}
             </motion.div>
 
             <motion.h1
@@ -518,14 +518,14 @@ function BookingContent() {
             >
               {isModern ? (
                 <>
-                  <span className="text-foreground">Jadwalkan </span>
-                  <span className="gradient-text">Service Motor</span>
+                  <span className="text-foreground">Pesan </span>
+                  <span className="gradient-text">Layanan Motor</span>
                   <span className="text-foreground"> Kamu</span>
                 </>
               ) : (
                 <>
-                  <span className="text-foreground">Booking </span>
-                  <span className="text-primary">Jadwal Service</span>
+                  <span className="text-foreground">Pesan </span>
+                  <span className="text-primary">Layanan Bengkel</span>
                 </>
               )}
             </motion.h1>

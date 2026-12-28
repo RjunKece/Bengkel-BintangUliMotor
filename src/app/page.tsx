@@ -197,7 +197,7 @@ function Hero() {
                 id="cta-sparepart"
                 className="group relative inline-flex items-center justify-center gap-2.5 px-9 py-4.5 bg-primary text-white font-bold rounded-xl shadow-lg hover:bg-primary-hover hover:shadow-xl transition-all duration-300 text-lg overflow-hidden"
               >
-                <span className="relative z-10">Lihat Sparepart</span>
+                <span className="relative z-10">Lihat Produk</span>
                 <ChevronRight className="w-5 h-5 relative z-10 transition-transform group-hover:translate-x-1" />
               </Link>
             </motion.div>
@@ -209,7 +209,7 @@ function Hero() {
                 className="group inline-flex items-center justify-center gap-2.5 px-9 py-4.5 border-2 border-primary text-primary hover:bg-primary-light font-bold rounded-xl transition-all duration-300 text-lg"
               >
                 <Wrench className="w-5 h-5" />
-                Service Sekarang
+                Pesan Layanan
                 <ChevronRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
               </Link>
             </motion.div>

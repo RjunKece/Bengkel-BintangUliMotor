@@ -43,10 +43,24 @@ export async function POST(req: Request) {
     // Create session
     await createSession(user.id, user.role, user.name);
 
-    // Determine redirect based on role (staff roles are admin & cashier)
-    let redirect = returnUrl || '/';
-    if (user.role === 'admin') redirect = returnUrl || '/dashboard/admin';
-    if (user.role === 'cashier') redirect = returnUrl || '/dashboard/cashier';
+    // Strict role-isolated post-login destination
+    let redirect = '/';
+    if (user.role === 'admin') {
+      redirect =
+        returnUrl && returnUrl.startsWith('/dashboard/admin')
+          ? returnUrl
+          : '/dashboard/admin';
+    } else if (user.role === 'cashier') {
+      redirect =
+        returnUrl && returnUrl.startsWith('/dashboard/cashier')
+          ? returnUrl
+          : '/dashboard/cashier';
+    } else {
+      redirect =
+        returnUrl && !returnUrl.startsWith('/dashboard')
+          ? returnUrl
+          : '/';
+    }
 
     return NextResponse.json({ success: true, redirect, role: user.role });
   } catch (error) {

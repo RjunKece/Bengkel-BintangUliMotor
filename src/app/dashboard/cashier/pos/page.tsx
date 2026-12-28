@@ -31,6 +31,7 @@ import {
 import { formatRupiah } from "@/data/motorcycles";
 import ReceiptPrintableView, { ReceiptPayload } from "@/components/ReceiptPrintableView";
 import ProductDetailModal from "@/components/ProductDetailModal";
+import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
 
 interface ServicePreset {
   id: string;
@@ -203,6 +204,10 @@ export default function CashierPosPage() {
   useEffect(() => {
     fetchPosData();
   }, []);
+
+  useRealtimePriceSync(() => {
+    fetchPosData();
+  }, true);
 
   // Switch between Belanja Barang and Service Barang cleanly
   const handleModeChange = (mode: "belanja" | "service") => {
@@ -542,7 +547,7 @@ export default function CashierPosPage() {
         </div>
 
         {/* DROPDOWN PEMBEDA: BELANJA BARANG VS SERVICE BARANG */}
-        <div className="classic-card p-3 rounded-2xl border-2 border-primary/40 bg-primary-light/30 min-w-[290px]">
+        <div className="classic-card p-3 rounded-2xl border-2 border-primary/40 bg-primary-light/30 w-full lg:w-auto lg:min-w-[300px]">
           <label className="text-[10px] font-extrabold uppercase tracking-wider text-primary block mb-1">
             Pilih Jenis Transaksi (Dropdown):
           </label>
@@ -1611,6 +1616,31 @@ export default function CashierPosPage() {
                 </span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Thumb-Zone Sticky Bar when POS active on smartphones */}
+      {!completedReceipt && (
+        <div className="print:hidden lg:hidden sticky bottom-2 z-30 mt-4">
+          <div className="bg-slate-900/95 text-white border-2 border-primary/50 rounded-2xl p-3 shadow-2xl flex items-center justify-between gap-3 backdrop-blur-md">
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block">
+                Total ({paymentMethod})
+              </span>
+              <span className="font-display font-black text-lg text-white tabular-nums block leading-tight">
+                {formatRupiah(grandTotal)}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={submitting || (paymentMethod === "Tunai" && cashReceived !== "" && cashShortfall > 0)}
+              onClick={handleCheckout}
+              className="btn-primary py-2.5 px-4 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Terbitkan Nota</span>
+            </button>
           </div>
         </div>
       )}

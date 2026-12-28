@@ -79,25 +79,32 @@ export default async function CashierDashboardPage() {
 
         <div className="flex flex-wrap gap-2 self-start sm:self-auto">
           <Link
+            href="/sparepart"
+            className="btn-secondary py-3 px-4 text-xs font-bold inline-flex items-center gap-2"
+          >
+            <Wrench className="w-4 h-4 text-primary" />
+            <span>Daftar Produk</span>
+          </Link>
+          <Link
             href="/dashboard/cashier/performance"
             className="btn-secondary py-3 px-4 text-xs font-bold inline-flex items-center gap-2"
           >
             <FileCheck className="w-4 h-4 text-primary" />
-            <span>Upload Kinerja Karyawan</span>
+            <span>Catatan Kerja</span>
           </Link>
           <Link
             href="/dashboard/cashier/stock"
             className="btn-secondary py-3 px-4 text-xs font-bold inline-flex items-center gap-2"
           >
             <Clock className="w-4 h-4 text-primary" />
-            <span>Stok & History Penjualan</span>
+            <span>Stok & Penjualan</span>
           </Link>
           <Link
             href="/dashboard/cashier/pos"
             className="btn-primary py-3 px-5 text-sm font-bold inline-flex items-center gap-2 shadow-md"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span>Catat Servis & Nota</span>
+            <span>Kasir & Nota</span>
           </Link>
         </div>
       </div>
@@ -105,12 +112,12 @@ export default async function CashierDashboardPage() {
       {/* 4 Kartu Tugas Hari Ini */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
-          href="/dashboard/cashier/orders"
+          href="/dashboard/cashier/requests?tab=orders"
           className="classic-card p-5 rounded-2xl border-2 border-amber-500/30 bg-amber-500/5 hover:border-amber-500 transition-all flex items-center justify-between"
         >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
-              Pesanan Perlu Diproses
+              Pesanan Produk Masuk
             </span>
             <span className="text-3xl font-black text-amber-700 font-display mt-1 block">
               {pendingOrdersCount}
@@ -123,12 +130,12 @@ export default async function CashierDashboardPage() {
         </Link>
 
         <Link
-          href="/dashboard/cashier/bookings"
+          href="/dashboard/cashier/requests?tab=services"
           className="classic-card p-5 rounded-2xl border-2 border-blue-500/30 bg-blue-500/5 hover:border-blue-500 transition-all flex items-center justify-between"
         >
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted block">
-              Antrean Servis Baru
+              Jadwal Layanan Baru
             </span>
             <span className="text-3xl font-black text-blue-700 font-display mt-1 block">
               {pendingBookingsCount}
@@ -188,9 +195,9 @@ export default async function CashierDashboardPage() {
           <div className="p-4 md:p-5 border-b border-border flex items-center justify-between bg-surface-hover/50">
             <h3 className="font-display font-bold text-base text-foreground flex items-center gap-2">
               <Receipt className="w-4 h-4 text-primary" />
-              Pesanan Onderdil Terbaru
+              Pesanan Produk Terbaru
             </h3>
-            <Link href="/dashboard/cashier/orders" className="text-xs font-bold text-primary hover:underline">
+            <Link href="/dashboard/cashier/requests?tab=orders" className="text-xs font-bold text-primary hover:underline">
               Kelola Semua →
             </Link>
           </div>
@@ -221,10 +228,10 @@ export default async function CashierDashboardPage() {
           <div className="p-4 md:p-5 border-b border-border flex items-center justify-between bg-surface-hover/50">
             <h3 className="font-display font-bold text-base text-foreground flex items-center gap-2">
               <Wrench className="w-4 h-4 text-primary" />
-              Antrean Servis Terbaru
+              Jadwal Layanan Terbaru
             </h3>
-            <Link href="/dashboard/cashier/bookings" className="text-xs font-bold text-primary hover:underline">
-              Atur Antrean →
+            <Link href="/dashboard/cashier/requests?tab=services" className="text-xs font-bold text-primary hover:underline">
+              Atur Layanan →
             </Link>
           </div>
           {recentBookings.length === 0 ? (

@@ -102,18 +102,25 @@ export default async function AdminDashboard() {
 
         <div className="flex flex-wrap gap-2">
           <Link
+            href="/sparepart"
+            className="btn-secondary text-xs py-2.5 px-4 font-bold inline-flex items-center gap-2"
+          >
+            <Package size={16} className="text-primary" />
+            <span>Daftar Produk &amp; Harga</span>
+          </Link>
+          <Link
             href="/dashboard/admin/recap"
             className="btn-secondary text-xs py-2.5 px-4 font-bold inline-flex items-center gap-2"
           >
             <Briefcase size={16} className="text-primary" />
-            <span>Kinerja Karyawan</span>
+            <span>Catatan Kerja</span>
           </Link>
           <Link
             href="/dashboard/admin/inventory"
             className="btn-primary text-xs py-2.5 px-4 font-bold inline-flex items-center gap-2 shadow-sm"
           >
             <ShoppingBag size={16} />
-            <span>Stok & Keranjang Restock</span>
+            <span>Stok &amp; Belanja Barang</span>
           </Link>
         </div>
       </div>

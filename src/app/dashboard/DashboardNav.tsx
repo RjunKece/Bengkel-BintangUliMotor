@@ -76,7 +76,7 @@ export default function DashboardNav({ menuItems, role }: { menuItems: MenuItem[
               onClick={() => setMobileOpen(false)}
             />
             <motion.div
-              className="fixed top-0 right-0 z-50 h-full w-72 bg-surface border-l border-border flex flex-col md:hidden"
+              className="fixed top-0 right-0 z-50 h-full w-72 max-w-[85vw] bg-surface border-l border-border flex flex-col md:hidden"
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}

@@ -18,8 +18,9 @@ import {
 /* ─── Data ────────────────────────────────── */
 const quickLinks = [
   { href: "/", label: "Beranda" },
-  { href: "/sparepart", label: "Katalog Sparepart" },
-  { href: "/booking", label: "Booking Service" },
+  { href: "/sparepart", label: "Produk" },
+  { href: "/booking", label: "Layanan" },
+  { href: "/cek-nota", label: "Cek Nota" },
 ];
 
 const services = [

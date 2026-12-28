@@ -29,6 +29,10 @@ export async function GET(req: Request) {
           compatibleMotorcycles: {
             include: { brand: true, transmission: true },
           },
+          priceHistories: {
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+          },
         },
         orderBy: [{ stock: 'asc' }, { name: 'asc' }],
       }),

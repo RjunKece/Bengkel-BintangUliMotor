@@ -45,6 +45,7 @@ interface AdminOrdersClientProps {
 }
 
 const NEXT_STATUS_ACTION: Record<string, { next: string; label: string }> = {
+  pending_wa_confirm: { next: "confirmed", label: "✓ Konfirmasi WA & Kunci Stok" },
   pending: { next: "confirmed", label: "✓ Konfirmasi Pesanan" },
   confirmed: { next: "processing", label: "📦 Siapkan di Rak" },
   processing: { next: "ready", label: "🔔 Tandai Siap Diambil" },
@@ -63,13 +64,15 @@ export default function AdminOrdersClient({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const countPending = orders.filter((o) => o.status === "pending").length;
+  const countPending = orders.filter((o) =>
+    ["pending", "pending_wa_confirm"].includes(o.status)
+  ).length;
   const countProcessing = orders.filter((o) => ["confirmed", "processing"].includes(o.status)).length;
   const countReady = orders.filter((o) => o.status === "ready").length;
   const countCompleted = orders.filter((o) => o.status === "completed").length;
 
   const filteredOrders = orders.filter((o) => {
-    if (activeTab === "pending" && o.status !== "pending") return false;
+    if (activeTab === "pending" && !["pending", "pending_wa_confirm"].includes(o.status)) return false;
     if (activeTab === "active" && !["confirmed", "processing"].includes(o.status)) return false;
     if (activeTab === "ready" && o.status !== "ready") return false;
     if (activeTab === "completed" && o.status !== "completed") return false;
@@ -108,6 +111,8 @@ export default function AdminOrdersClient({
 
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case "pending_wa_confirm":
+        return { label: "1. Pre-Order Tamu (Belum Potong Stok)", cls: "badge-orange" };
       case "pending":
         return { label: "1. Baru Masuk (Pending)", cls: "badge-orange" };
       case "confirmed":
@@ -192,7 +197,7 @@ export default function AdminOrdersClient({
           ))}
         </div>
 
-        <div className="relative min-w-[230px]">
+        <div className="relative w-full sm:w-auto sm:min-w-[230px]">
           <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"

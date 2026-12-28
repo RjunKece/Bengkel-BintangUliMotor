@@ -343,14 +343,14 @@ export default function CashierPerformancePage() {
             href="/dashboard/cashier"
             className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-primary transition-colors mb-2 font-medium"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda Kasir
+            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda
           </Link>
           <h1 className="text-2xl md:text-3xl font-bold text-foreground font-display flex items-center gap-2.5">
             <Briefcase className="w-7 h-7 text-primary" />
-            Buku Pekerjaan Harian & Mingguan Karyawan
+            Catatan Kerja Karyawan
           </h1>
           <p className="text-sm text-muted mt-1">
-            Pilih karyawan lalu catat pekerjaannya hari ini tanpa batas. Jika berganti hari, hari kemarin otomatis tertutup dan minggu baru terbuka otomatis tiap Senin.
+            Pilih nama mekanik lalu catat pekerjaannya hari ini. Catatan hari kemarin otomatis terkunci, dan minggu baru dibuka tiap Senin.
           </p>
         </div>
 
@@ -462,7 +462,7 @@ export default function CashierPerformancePage() {
             </div>
           </div>
 
-          <div className="min-w-[240px]">
+          <div className="w-full sm:w-auto sm:min-w-[240px]">
             <label className="text-[11px] font-bold text-muted block mb-1">
               Pilih Karyawan (Dropdown):
             </label>

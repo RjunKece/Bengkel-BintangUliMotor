@@ -56,10 +56,16 @@ Folder ini dibuat khusus sebagai pusat panduan, kesepakatan kerja, dan peta renc
 14. **[12_EKSEKUSI_AKTOR_KASIR_TERPADU.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/12_EKSEKUSI_AKTOR_KASIR_TERPADU.md)**  
     *Blueprint pembuatan Aktor Kasir (`cashier`) & restrukturisasi wewenang antar-aktor.* Memindahkan tugas transaksi meja depan yang tidak efisien dari Admin ke Kasir (POS walk-in dual-column + kembalian otomatis, proses order online, terima & tugaskan booking ke montir, verifikasi nota harian montir) serta menyelaraskan alur notifikasi dan keamanan ke Mekanik & Pemilik.
 
-15. **[13_EKSEKUSI_AKTOR_ADMIN_SIMPEL_EFISIEN.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/13_EKSEKUSI_AKTOR_ADMIN_SIMPEL_EFISIEN.md)** ⭐ *(Terbaru — Aktif)*  
+15. **[13_EKSEKUSI_AKTOR_ADMIN_SIMPEL_EFISIEN.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/13_EKSEKUSI_AKTOR_ADMIN_SIMPEL_EFISIEN.md)**  
     *Blueprint penyederhanaan & efisiensi penuh Aktor Admin / Pemilik.* Merampingkan navigasi Admin ke 6 menu paling relevan, membangun alur **Kasir Upload Kinerja Karyawan per Orang ➔ Admin Evaluasi**, **Validasi Stok & Status Pemeriksaan Otomatis** (*Belum Diperiksa*, *Sedang Dipesan*, *Biarkan Kosong*, *Sudah Disusun*), serta **Keranjang Belanja Restock Admin + Download Spreadsheet `.xlsx` Asli + Konfirmasi Barang Sudah Sampai & Disusun**.
 
-16. **Folder `arsip_prd/`** *(Sudah Diperbarui Menyeluruh)*  
+16. **[14_UPDATE_PRODUK_DAN_POLES_KESELURUHAN.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/14_UPDATE_PRODUK_DAN_POLES_KESELURUHAN.md)**  
+    *Blueprint Update Produk Katalog Berbasis Aktor & Poles Keseluruhan Web Perlahan.* Mengatur pemisahan tampilan harga (**Bawa & Pasang** saja untuk Tamu/Pelanggan vs **lengkap termasuk Bengkel 5–10% & histori perubahan harga** untuk Karyawan/Admin), auto-update harga dari edit langsung `+/-` Admin beserta badge **`Diskon -X%`** / **`Naik +X%`**, serta roadmap pemolesan UI/UX otomotif bertahap di seluruh website.
+
+17. **[15_PENYEMPURNAAN_MULTI_DEVICE_DAN_PROMPT_BERTAHAP.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/15_PENYEMPURNAAN_MULTI_DEVICE_DAN_PROMPT_BERTAHAP.md)** ⭐ *(Terbaru — Master Blueprint & Prompt Bertahap)*  
+    *Blueprint Penyempurnaan Multi-Device, Logika Harga Real-Time, Solusi Bengkel Kampung Full HP, Diagram Interaktif Matic vs Manual, & Prompt Teknikal Bertahap (Tahap 1–6).* Berisi analisis risiko harga publik, pencegahan pesanan fiktif tanpa wajib login, sinkronisasi harga tanpa app tambahan, peta bagian motor Matic vs Manual beserta part yang saling berhubungan, palet desain *Warm Motorsport Luxury*, serta kumpulan prompt bertahap siap eksekusi.
+
+18. **Folder `arsip_prd/`** *(Sudah Diperbarui Menyeluruh)*  
     Dokumen spesifikasi produk (*PRD*) induk yang kini sudah diselaraskan dengan 4 role (termasuk **Kasir**), tema resmi **Warm Automotive** (`#FAFAF8` / `#B8860B`), dan fitur terkini **Bengkel Bintang Uli Motor**:
     - **[PRD_Auth_Account_Role.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/arsip_prd/PRD_Auth_Account_Role.md)** (Spesifikasi 4 role + Guest, otentikasi JWT, rute terproteksi, notifikasi terdistribusi, & UI/UX per aktor)
     - **[PRD_Redesign.md](file:///d:/laragon/www/WebsiteBengkel/konsepMD/arsip_prd/PRD_Redesign.md)** (Spesifikasi UX katalog sparepart ramah awam, fast-track 1-klik, filter keluhan & anggaran, & palet Warm Automotive)

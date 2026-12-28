@@ -61,6 +61,7 @@
 html {
   font-size: var(--base-font-size, 17px);
   scroll-behavior: smooth;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -72,6 +73,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 /* ============================================
@@ -490,6 +492,30 @@ body {
   :root {
     --nav-height: 64px;
     --base-font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --base-font-size: 15.5px;
+  }
+
+  .btn-primary,
+  .btn-secondary,
+  .btn-outline-gold,
+  .btn-danger {
+    min-height: 44px;
+  }
+
+  .classic-input,
+  .classic-select,
+  .classic-textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .modal-card {
+    padding: 1.25rem;
   }
 }
 

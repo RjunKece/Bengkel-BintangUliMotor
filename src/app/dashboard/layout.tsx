@@ -1,8 +1,9 @@
 import { verifySession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { Home, Package, Settings, LogOut, ClipboardList, Briefcase, Calendar, Bell, Users, Car, Wrench, Receipt, FileText, Menu, X, ChevronDown } from 'lucide-react';
+import { Home, Package, Settings, ClipboardList, Briefcase, Calendar, Bell, Users, Car, Wrench, Receipt, FileText, Menu, X, ChevronDown } from 'lucide-react';
 import DashboardNav from './DashboardNav';
+import LogoutButton from '@/components/LogoutButton';
 
 export default async function DashboardLayout({
   children,
@@ -24,20 +25,19 @@ export default async function DashboardLayout({
   const menuItems =
     role === 'admin'
       ? [
-          { href: '/dashboard/admin', label: 'Beranda Pemilik', icon: 'Home' },
-          { href: '/dashboard/admin/inventory', label: 'Stok & Restock', icon: 'Package' },
-          { href: '/dashboard/admin/recap', label: 'Kinerja Karyawan', icon: 'Briefcase' },
-          { href: '/dashboard/admin/feedback', label: 'Masukan Pelanggan', icon: 'MessageSquare' },
-          { href: '/dashboard/admin/users', label: 'Kelola Akun', icon: 'Users' },
+          { href: '/dashboard/admin', label: 'Beranda', icon: 'Home' },
+          { href: '/dashboard/admin/inventory', label: 'Stok & Belanja', icon: 'Package' },
+          { href: '/dashboard/admin/recap', label: 'Catatan Kerja', icon: 'Briefcase' },
+          { href: '/dashboard/admin/feedback', label: 'Saran Pelanggan', icon: 'MessageSquare' },
+          { href: '/dashboard/admin/users', label: 'Daftar Akun', icon: 'Users' },
           { href: '/dashboard/admin/notifications', label: 'Notifikasi', icon: 'Bell' },
         ]
       : [
-          { href: '/dashboard/cashier', label: 'Beranda Kasir', icon: 'Home' },
-          { href: '/dashboard/cashier/pos', label: 'Catat & Nota', icon: 'ShoppingCart' },
-          { href: '/dashboard/cashier/orders', label: 'Pesanan Barang', icon: 'Receipt' },
-          { href: '/dashboard/cashier/bookings', label: 'Antrean Servis', icon: 'Calendar' },
-          { href: '/dashboard/cashier/stock', label: 'Cek Stok', icon: 'Package' },
-          { href: '/dashboard/cashier/performance', label: 'Kinerja Karyawan', icon: 'Briefcase' },
+          { href: '/dashboard/cashier', label: 'Beranda', icon: 'Home' },
+          { href: '/dashboard/cashier/pos', label: 'Kasir & Nota', icon: 'ShoppingCart' },
+          { href: '/dashboard/cashier/requests', label: 'Pesanan & Layanan', icon: 'ClipboardList' },
+          { href: '/dashboard/cashier/stock', label: 'Stok & Penjualan', icon: 'Package' },
+          { href: '/dashboard/cashier/performance', label: 'Catatan Kerja', icon: 'Briefcase' },
           { href: '/dashboard/cashier/notifications', label: 'Notifikasi', icon: 'Bell' },
         ];
 
@@ -84,12 +84,7 @@ export default async function DashboardLayout({
                 </p>
               </div>
             </Link>
-            <form action="/api/auth/logout" method="POST">
-              <button type="submit" className="flex items-center gap-1.5 text-sm text-muted hover:text-red-600 px-2 py-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer">
-                <LogOut size={16} />
-                <span className="hidden sm:inline">Keluar</span>
-              </button>
-            </form>
+            <LogoutButton />
           </div>
         </div>
 

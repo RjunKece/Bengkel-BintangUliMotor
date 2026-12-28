@@ -2,7 +2,15 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifySession } from '@/lib/auth';
 
-const VALID_STATUSES = ['pending', 'confirmed', 'processing', 'ready', 'completed', 'cancelled'] as const;
+const VALID_STATUSES = [
+  'pending_wa_confirm',
+  'pending',
+  'confirmed',
+  'processing',
+  'ready',
+  'completed',
+  'cancelled',
+] as const;
 
 const STATUS_NOTIF_COPY: Record<string, { title: string; message: string; priority: string }> = {
   confirmed: {
@@ -46,7 +54,10 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Data pesanan atau status tidak valid' }, { status: 400 });
     }
 
-    const existing = await prisma.order.findUnique({ where: { id } });
+    const existing = await prisma.order.findUnique({
+      where: { id },
+      include: { items: { include: { product: true } } },
+    });
     if (!existing) {
       return NextResponse.json({ error: 'Pesanan tidak ditemukan' }, { status: 404 });
     }
@@ -59,9 +70,38 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const order = await prisma.order.update({
-      where: { id },
-      data: { status },
+    const order = await prisma.$transaction(async (tx) => {
+      // Guest pre-orders didn't lock stock on submission; reserve stock once Cashier confirms
+      if (
+        existing.status === 'pending_wa_confirm' &&
+        ['confirmed', 'processing', 'ready', 'completed'].includes(status)
+      ) {
+        for (const item of existing.items) {
+          if (!item.product || item.product.sku === 'JASA-SERVIS-POS') continue;
+          if (item.product.stock < item.quantity) {
+            throw new Error(`Stok ${item.product.name} tidak mencukupi (tersisa ${item.product.stock})`);
+          }
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { decrement: item.quantity } },
+          });
+          await tx.inventoryMovement.create({
+            data: {
+              productId: item.productId,
+              previousStock: item.product.stock,
+              change: -item.quantity,
+              currentStock: item.product.stock - item.quantity,
+              type: 'sale',
+              userId: session.userId,
+            },
+          });
+        }
+      }
+
+      return tx.order.update({
+        where: { id },
+        data: { status },
+      });
     });
 
     if (order.customerId && STATUS_NOTIF_COPY[status]) {
