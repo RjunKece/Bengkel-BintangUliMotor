@@ -25,6 +25,9 @@ export interface CartPriceChangeNotice {
 interface CartContextType {
   items: CartItem[];
   addItem: (product: WizardSparepart, motorcycleName?: string) => void;
+  addItemsBatch: (
+    entries: Array<{ product: WizardSparepart; quantity: number; motorcycleName?: string }>
+  ) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
@@ -42,8 +45,8 @@ interface CartContextType {
   dismissGuestSessionResetNotice: () => void;
 }
 
-const LEGACY_CART_KEY = "bintang-uli-cart";
-const GUEST_LAST_ACTIVE_KEY = "bintang-uli-guest-last-active";
+export const LEGACY_CART_KEY = "bintang-uli-cart";
+export const GUEST_LAST_ACTIVE_KEY = "bintang-uli-guest-last-active";
 /** Auto-reset unauthenticated guest activity after 15 minutes of inactivity */
 export const GUEST_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -289,6 +292,37 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setIsCartOpen(true);
   }, [isGuest, touchGuestActivity]);
 
+  const addItemsBatch = useCallback(
+    (entries: Array<{ product: WizardSparepart; quantity: number; motorcycleName?: string }>) => {
+      if (entries.length === 0) return;
+      if (isGuest) touchGuestActivity(true);
+      setGuestSessionResetNotice(false);
+      setItems((prev) => {
+        const next = [...prev];
+        for (const entry of entries) {
+          const qty = Math.max(1, entry.quantity || 1);
+          const idx = next.findIndex((i) => i.product.id === entry.product.id);
+          if (idx >= 0) {
+            next[idx] = {
+              ...next[idx],
+              product: { ...next[idx].product, price: entry.product.price },
+              quantity: next[idx].quantity + qty,
+              motorcycleName: entry.motorcycleName || next[idx].motorcycleName,
+            };
+          } else {
+            next.push({
+              product: entry.product,
+              quantity: qty,
+              motorcycleName: entry.motorcycleName,
+            });
+          }
+        }
+        return next;
+      });
+    },
+    [isGuest, touchGuestActivity]
+  );
+
   const removeItem = useCallback((productId: string) => {
     if (isGuest) touchGuestActivity(true);
     setItems((prev) => prev.filter((i) => i.product.id !== productId));
@@ -352,6 +386,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       value={{
         items,
         addItem,
+        addItemsBatch,
         removeItem,
         updateQuantity,
         clearCart,
