@@ -21,7 +21,10 @@ export async function GET() {
     const rawProducts = await prisma.product.findMany({
       where: {
         isActive: true,
-        sku: { not: 'JASA-SERVIS-POS' },
+        AND: [
+          { sku: { not: 'JASA-SERVIS-POS' } },
+          { NOT: { sku: { startsWith: 'CATALOG-' } } },
+        ],
       },
       include: {
         category: true,

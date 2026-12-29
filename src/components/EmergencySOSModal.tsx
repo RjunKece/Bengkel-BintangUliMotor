@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   ShieldAlert,
 } from "lucide-react";
-import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 
 const BENGKEL_WA = process.env.NEXT_PUBLIC_WHATSAPP_BENGKEL || "6281234567890";
@@ -22,8 +21,6 @@ const BENGKEL_PHONE = "0812-3456-7890";
 export default function EmergencySOSModal() {
   const pathname = usePathname();
   const { user } = useAuth();
-  const { theme } = useTheme();
-  const isModern = (theme as string) === "modern";
 
   const [isOpen, setIsOpen] = useState(false);
   const [motorcycle, setMotorcycle] = useState("");
@@ -126,21 +123,14 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className={`
-            group flex items-center gap-2.5 shadow-xl transition-transform duration-200 active:scale-95 cursor-pointer will-change-transform
-            ${
-              isModern
-                ? "bg-red-600 hover:bg-red-500 text-white px-4 py-3 rounded-full border border-red-400/40 shadow-red-600/30"
-                : "bg-red-600 hover:bg-red-700 text-white px-5 py-3.5 rounded-2xl border-2 border-white shadow-lg text-base font-bold"
-            }
-          `}
+          className="group flex items-center gap-2 shadow-xl transition-transform duration-200 active:scale-95 cursor-pointer will-change-transform bg-[#B91C1C] hover:bg-[#991B1B] text-[#FAFAF8] px-4 py-3 rounded-2xl border-2 border-[#FFF3D6]/90 shadow-[0_8px_24px_rgba(185,28,28,0.28)] font-bold"
           id="btn-floating-sos"
         >
           {/* Static Glowing Indicator tanpa CPU Ping */}
-          <span className="flex h-3 w-3 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047]" />
-          <ShieldAlert className="w-5 h-5 text-white transition-transform group-hover:scale-110" />
-          <span className="font-display font-extrabold tracking-wide uppercase text-xs md:text-sm">
-            {isModern ? "SOS Mogok di Jalan" : "BANTUAN MOTOR MOGOK"}
+          <span className="flex h-2.5 w-2.5 rounded-full bg-amber-300 shadow-[0_0_8px_#fde047]" />
+          <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-white transition-transform group-hover:scale-110" />
+          <span className="font-display font-extrabold tracking-wide uppercase text-xs">
+            Bantuan Mogok
           </span>
         </button>
       </div>
@@ -149,50 +139,43 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
       <AnimatePresence>
         {isOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop Gelap Efisien (Tanpa nested blur berat) */}
+            {/* Warm Charcoal Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setIsOpen(false)}
-              className="absolute inset-0 bg-slate-950/80 will-change-opacity"
+              className="absolute inset-0 bg-[#1F1B16]/65 will-change-opacity"
             />
 
-            {/* Modal Card Ringan & Instan (0.15s) */}
+            {/* Modal Card (Warm Automotive Showroom Theme) */}
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.15, ease: "easeOut" }}
-              className={`
-                relative z-10 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl transform-gpu will-change-transform
-                ${
-                  isModern
-                    ? "bg-slate-900 border border-red-500/30 text-slate-100"
-                    : "bg-white border-3 border-red-600 text-slate-900"
-                }
-              `}
+              className="relative z-10 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl transform-gpu will-change-transform bg-surface border-2 border-red-600/80 text-foreground"
             >
               {/* Header */}
-              <div className="bg-gradient-to-r from-red-600 to-rose-700 px-6 py-4 text-white flex items-center justify-between">
+              <div className="bg-gradient-to-r from-[#B91C1C] to-[#C4581A] px-6 py-4 text-white flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-                    <AlertTriangle className="w-5 h-5 text-yellow-300" />
+                    <AlertTriangle className="w-5 h-5 text-amber-200" />
                   </div>
                   <div>
                     <h3 className="font-display font-black text-lg md:text-xl tracking-tight leading-tight">
                       Layanan Darurat Bengkel
                     </h3>
-                    <p className="text-xs text-red-100 font-medium">
-                      Motor mogok di jalan? Kami siap jemput & kirim mekanik!
+                    <p className="text-xs text-amber-100 font-medium">
+                      Motor mogok di jalan? Kami siap jemput &amp; kirim mekanik!
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4 text-white" />
                 </button>
@@ -202,7 +185,7 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
               <div className="p-5 md:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
                 {/* 1. Pilih Kendala */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-400">
+                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-muted">
                     1. Apa Masalah Utama Motor Anda?
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -211,16 +194,11 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
                         key={item}
                         type="button"
                         onClick={() => setIssue(item)}
-                        className={`
-                          px-3 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-left transition-colors cursor-pointer border
-                          ${
-                            issue === item
-                              ? "bg-red-600 text-white border-red-500 shadow-sm"
-                              : isModern
-                              ? "bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500"
-                              : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
-                          }
-                        `}
+                        className={`px-3 py-2.5 rounded-xl text-xs md:text-sm font-semibold text-left transition-colors cursor-pointer border ${
+                          issue === item
+                            ? "bg-[#B91C1C] text-white border-[#B91C1C] shadow-sm"
+                            : "bg-surface-hover text-foreground border-border hover:border-primary"
+                        }`}
                       >
                         {item}
                       </button>
@@ -230,7 +208,7 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
 
                 {/* 2. Tipe Motor */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-slate-400">
+                  <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-muted">
                     2. Jenis / Tipe Motor Anda
                   </label>
                   <input
@@ -238,20 +216,13 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
                     value={motorcycle}
                     onChange={(e) => setMotorcycle(e.target.value)}
                     placeholder="Contoh: Honda Beat 2021 / Yamaha NMAX"
-                    className={`
-                      w-full px-4 py-2.5 rounded-xl text-sm border outline-none transition-colors
-                      ${
-                        isModern
-                          ? "bg-slate-800 border-slate-700 focus:border-red-500 text-white"
-                          : "bg-slate-50 border-slate-300 focus:border-red-600 text-slate-900"
-                      }
-                    `}
+                    className="classic-input"
                   />
                 </div>
 
                 {/* 3. Lokasi GPS / Patokan */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-slate-400">
+                  <label className="block text-xs font-bold uppercase tracking-wider mb-1.5 text-muted">
                     3. Dimana Titik Lokasi Anda Berhenti?
                   </label>
 
@@ -261,14 +232,11 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
                       type="button"
                       onClick={handleGetLocation}
                       disabled={isDetectingLocation}
-                      className={`
-                        w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all cursor-pointer border
-                        ${
-                          gpsLocation
-                            ? "bg-emerald-600/15 border-emerald-500 text-emerald-400"
-                            : "bg-slate-800/80 hover:bg-slate-800 border-dashed border-red-500/50 text-red-400"
-                        }
-                      `}
+                      className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all cursor-pointer border ${
+                        gpsLocation
+                          ? "bg-emerald-50 border-emerald-400 text-emerald-800"
+                          : "bg-amber-50/70 hover:bg-amber-50 border-dashed border-accent/60 text-accent"
+                      }`}
                     >
                       {isDetectingLocation ? (
                         <>
@@ -277,18 +245,18 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
                         </>
                       ) : gpsLocation ? (
                         <>
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                           GPS Terdeteksi (Akurasi ±{gpsLocation.accuracy}m)
                         </>
                       ) : (
                         <>
-                          <Navigation className="w-4 h-4 text-red-400" />
+                          <Navigation className="w-4 h-4 text-accent" />
                           Klik untuk Deteksi Titik GPS Otomatis
                         </>
                       )}
                     </button>
                     {locationError && (
-                      <p className="text-red-400 text-xs mt-1 font-medium">{locationError}</p>
+                      <p className="text-red-700 text-xs mt-1 font-medium">{locationError}</p>
                     )}
                   </div>
 
@@ -298,14 +266,7 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
                     value={customLocation}
                     onChange={(e) => setCustomLocation(e.target.value)}
                     placeholder="Patokan lokasi (contoh: Depan Alfamart jalan raya KM 5)"
-                    className={`
-                      w-full px-4 py-2.5 rounded-xl text-sm border outline-none transition-colors
-                      ${
-                        isModern
-                          ? "bg-slate-800 border-slate-700 focus:border-red-500 text-white"
-                          : "bg-slate-50 border-slate-300 focus:border-red-600 text-slate-900"
-                      }
-                    `}
+                    className="classic-input"
                   />
                 </div>
 
@@ -314,7 +275,7 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
                   <button
                     type="button"
                     onClick={handleSendSOS}
-                    className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm md:text-base shadow-md transition-transform active:scale-98 cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl bg-[#2E5A3A] hover:bg-[#24472E] text-white font-extrabold text-sm md:text-base shadow-md transition-transform active:scale-98 cursor-pointer"
                   >
                     <Send className="w-4 h-4" />
                     Kirim SOS via WhatsApp Sekarang
@@ -322,14 +283,7 @@ Mohon bantuan mekanik atau mobil jemputan bengkel ke lokasi saya secepatnya. Ter
 
                   <a
                     href={`tel:${BENGKEL_PHONE.replace(/-/g, "")}`}
-                    className={`
-                      w-full flex items-center justify-center gap-2 py-2.5 px-6 rounded-2xl text-xs md:text-sm font-bold border transition-colors
-                      ${
-                        isModern
-                          ? "bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-slate-300"
-                          : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800"
-                      }
-                    `}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-6 rounded-2xl text-xs md:text-sm font-bold border border-border bg-surface-hover hover:bg-primary-light text-foreground transition-colors"
                   >
                     <Phone className="w-4 h-4 text-primary" />
                     Telepon Langsung: {BENGKEL_PHONE}

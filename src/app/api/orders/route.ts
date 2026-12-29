@@ -107,8 +107,11 @@ export async function POST(req: Request) {
 
       for (const item of items) {
         const qty = Math.max(1, Math.min(50, parseInt(item.quantity, 10) || 1));
-        const product = await tx.product.findUnique({
-          where: { id: String(item.productId) },
+        const rawId = String(item.productId || '');
+        const product = await tx.product.findFirst({
+          where: {
+            OR: [{ id: rawId }, { sku: rawId.toUpperCase() }],
+          },
           include: { category: true },
         });
 

@@ -25,6 +25,8 @@ export default function CartDrawer() {
     getSubtotal,
     isCartOpen,
     closeCart,
+    guestSessionResetNotice,
+    dismissGuestSessionResetNotice,
   } = useCart();
 
   const itemCount = getItemCount();
@@ -78,6 +80,20 @@ export default function CartDrawer() {
 
             {/* Cart Items */}
             <div className="flex-1 overflow-y-auto">
+              {guestSessionResetNotice && (
+                <div className="m-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-start justify-between gap-2">
+                  <span>
+                    Keranjang tamu dikosongkan otomatis setelah 15 menit tidak ada aktivitas agar harga selalu terbaru.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={dismissGuestSessionResetNotice}
+                    className="p-0.5 hover:bg-amber-200/70 rounded cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
               {items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center p-8">
                   <div className="w-20 h-20 rounded-2xl bg-surface-hover flex items-center justify-center mb-5">

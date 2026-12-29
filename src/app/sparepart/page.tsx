@@ -803,7 +803,13 @@ function BookingModal({
 export default function SparepartPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { getItemCount, getSubtotal } = useCart();
+  const {
+    getItemCount,
+    getSubtotal,
+    clearCart,
+    guestSessionResetNotice,
+    dismissGuestSessionResetNotice,
+  } = useCart();
   const cartItemCount = getItemCount();
   const cartSubtotal = getSubtotal();
 
@@ -837,6 +843,12 @@ export default function SparepartPage() {
   }, [fetchLiveProducts, user?.userId, user?.role]);
 
   useRealtimePriceSync(fetchLiveProducts, true);
+
+  useEffect(() => {
+    if (guestSessionResetNotice) {
+      fetchLiveProducts();
+    }
+  }, [guestSessionResetNotice, fetchLiveProducts]);
 
   const handleAdminQuickPriceUpdate = async (productId: string, nextBasePrice: number) => {
     setCatalogBanner("");
@@ -1221,18 +1233,34 @@ export default function SparepartPage() {
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="space-y-3">
                 {isStaff && (
-                  <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-sm">
-                    <span className="text-amber-300 uppercase tracking-wider">
+                  <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-[#2C2416] text-[#FAFAF8] border border-primary/40 text-xs font-bold shadow-sm">
+                    <span className="text-[#FDE68A] uppercase tracking-wider">
                       {isAdmin ? "Mode Pemilik / Admin" : "Mode Kasir Bengkel"}
                     </span>
-                    <span className="text-white/50">•</span>
+                    <span className="text-white/40">•</span>
                     <Link
                       href={isAdmin ? "/dashboard/admin" : "/dashboard/cashier"}
-                      className="inline-flex items-center gap-1 text-amber-300 hover:underline"
+                      className="inline-flex items-center gap-1 text-[#FDE68A] hover:underline"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       Kembali ke {isAdmin ? "Dashboard Pemilik" : "Dashboard Kasir"}
                     </Link>
+                  </div>
+                )}
+
+                {guestSessionResetNotice && (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold flex items-center justify-between gap-2 max-w-2xl">
+                    <span>
+                      Sesi tamu diperbarui otomatis karena 15 menit tidak ada aktivitas. Keranjang &amp; harga terbaru telah disegarkan.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={dismissGuestSessionResetNotice}
+                      className="p-1 hover:bg-amber-200/60 rounded cursor-pointer shrink-0"
+                      aria-label="Tutup pemberitahuan sesi"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 )}
               </div>
@@ -1658,30 +1686,46 @@ export default function SparepartPage() {
           className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg pb-[env(safe-area-inset-bottom,0px)]"
           aria-label="Keranjang Belanja Cepat"
         >
-          <div className="bg-slate-900/95 text-white border-2 border-primary/50 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3 backdrop-blur-md">
+          <div className="bg-surface/95 text-foreground border-2 border-primary/45 rounded-2xl p-3 sm:p-3.5 shadow-[0_14px_38px_rgba(120,88,18,0.18)] flex items-center justify-between gap-3 backdrop-blur-md">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-md">
+              <div className="relative w-10 h-10 rounded-xl bg-primary-light border border-primary/30 text-primary flex items-center justify-center shrink-0 shadow-xs">
                 <ShoppingCart className="w-5 h-5" />
-                <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-slate-900">
+                <span className="absolute -top-1.5 -right-1.5 bg-accent text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-surface">
                   {cartItemCount}
                 </span>
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold leading-tight text-white/90 truncate">
+                <p className="text-xs font-bold leading-tight text-foreground truncate">
                   {cartItemCount} Produk di Keranjang
                 </p>
-                <p className="text-sm font-black text-amber-400 font-display">
+                <p className="text-sm font-black text-primary font-display tabular-nums">
                   {formatRupiah(cartSubtotal)}
                 </p>
+                {!user && (
+                  <p className="text-[10px] text-muted leading-none mt-0.5">
+                    Sesi tamu aktif • reset otomatis jika 15 mnt diam
+                  </p>
+                )}
               </div>
             </div>
-            <Link
-              href="/cart"
-              className="btn-primary text-xs py-2 px-3.5 font-bold inline-flex items-center gap-1.5 shadow-md shrink-0 cursor-pointer"
-            >
-              <span>Lihat Keranjang</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={clearCart}
+                title="Kosongkan keranjang"
+                aria-label="Kosongkan keranjang"
+                className="p-2 rounded-xl bg-surface-hover hover:bg-red-50 text-muted hover:text-red-600 border border-border transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+              <Link
+                href="/cart"
+                className="btn-primary text-xs py-2 px-3.5 font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <span>Lihat Keranjang</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
         </motion.aside>
       )}
@@ -2359,7 +2403,7 @@ function StepSpareparts({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.97 }}
                   transition={{ duration: 0.15 }}
-                  className="absolute right-0 top-full mt-2 w-52 py-2 rounded-xl bg-slate-900 border border-border shadow-[0_8px_30px_rgba(0,0,0,0.4)] z-50"
+                  className="absolute right-0 top-full mt-2 w-52 py-2 rounded-xl bg-surface border-2 border-border shadow-xl z-50"
                   role="listbox"
                   aria-label="Opsi pengurutan"
                 >

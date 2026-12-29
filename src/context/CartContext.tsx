@@ -38,9 +38,14 @@ interface CartContextType {
   syncPrices: () => Promise<CartPriceChangeNotice[]>;
   priceChanges: CartPriceChangeNotice[];
   dismissPriceChanges: () => void;
+  guestSessionResetNotice: boolean;
+  dismissGuestSessionResetNotice: () => void;
 }
 
 const LEGACY_CART_KEY = "bintang-uli-cart";
+const GUEST_LAST_ACTIVE_KEY = "bintang-uli-guest-last-active";
+/** Auto-reset unauthenticated guest activity after 15 minutes of inactivity */
+export const GUEST_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
 function getScopedCartKey(userId?: string | null): string {
   return userId ? `bintang-uli-cart:user:${userId}` : "bintang-uli-cart:guest";
@@ -54,11 +59,42 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const [priceChanges, setPriceChanges] = useState<CartPriceChangeNotice[]>([]);
+  const [guestSessionResetNotice, setGuestSessionResetNotice] = useState(false);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  const lastTouchWriteRef = useRef<number>(0);
 
+  const isGuest = !authLoading && !user?.userId;
   const activeStorageKey = getScopedCartKey(user?.userId || null);
 
-  /* ── Hydrate & isolate cart strictly per actor/session ── */
+  const touchGuestActivity = useCallback((force = false) => {
+    if (typeof window === "undefined") return;
+    const now = Date.now();
+    if (!force && now - lastTouchWriteRef.current < 10_000) return;
+    lastTouchWriteRef.current = now;
+    try {
+      localStorage.setItem(GUEST_LAST_ACTIVE_KEY, String(now));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const resetExpiredGuestSession = useCallback((notifyUser: boolean) => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.removeItem("bintang-uli-cart:guest");
+      localStorage.setItem(GUEST_LAST_ACTIVE_KEY, String(Date.now()));
+    } catch {
+      // ignore
+    }
+    setItems([]);
+    setIsCartOpen(false);
+    setPriceChanges([]);
+    if (notifyUser) {
+      setGuestSessionResetNotice(true);
+    }
+  }, []);
+
+  /* ── Hydrate & isolate cart strictly per actor/session (plus 15-min guest expiry) ── */
   useEffect(() => {
     if (authLoading || typeof window === "undefined") return;
 
@@ -73,7 +109,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (identityChanged) {
           setIsCartOpen(false);
           setPriceChanges([]);
+          setGuestSessionResetNotice(false);
         }
+
+        // Check guest idle expiration before hydrating guest cart
+        if (!currentUserId) {
+          const lastActiveRaw = localStorage.getItem(GUEST_LAST_ACTIVE_KEY);
+          const lastActive = lastActiveRaw ? Number(lastActiveRaw) : 0;
+          const storedGuest = localStorage.getItem("bintang-uli-cart:guest");
+          if (lastActive > 0 && Date.now() - lastActive >= GUEST_IDLE_TIMEOUT_MS) {
+            const hadItems = Boolean(storedGuest && storedGuest !== "[]");
+            resetExpiredGuestSession(hadItems);
+            setHydratedKey(activeStorageKey);
+            return;
+          }
+          touchGuestActivity(true);
+        }
+
         const stored = localStorage.getItem(activeStorageKey);
         if (stored) {
           const parsed = JSON.parse(stored) as CartItem[];
@@ -86,7 +138,55 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       setHydratedKey(activeStorageKey);
     });
-  }, [authLoading, activeStorageKey, user?.userId]);
+  }, [authLoading, activeStorageKey, user?.userId, resetExpiredGuestSession, touchGuestActivity]);
+
+  /* ── Guest inactivity watcher (activity events + 30s interval + tab focus) ── */
+  useEffect(() => {
+    if (!isGuest || typeof window === "undefined") return;
+
+    const checkIdleExpiry = () => {
+      try {
+        const lastActiveRaw = localStorage.getItem(GUEST_LAST_ACTIVE_KEY);
+        const lastActive = lastActiveRaw ? Number(lastActiveRaw) : Date.now();
+        if (Date.now() - lastActive >= GUEST_IDLE_TIMEOUT_MS) {
+          const hasGuestCart = Boolean(localStorage.getItem("bintang-uli-cart:guest"));
+          resetExpiredGuestSession(hasGuestCart);
+          return true;
+        }
+      } catch {
+        // ignore
+      }
+      return false;
+    };
+
+    const handleUserActivity = () => {
+      if (!checkIdleExpiry()) {
+        touchGuestActivity(false);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        if (!checkIdleExpiry()) {
+          touchGuestActivity(false);
+        }
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "touchstart", "scroll"];
+    events.forEach((ev) => window.addEventListener(ev, handleUserActivity, { passive: true }));
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    const interval = setInterval(() => {
+      checkIdleExpiry();
+    }, 30_000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, handleUserActivity));
+      document.removeEventListener("visibilitychange", handleVisibility);
+      clearInterval(interval);
+    };
+  }, [isGuest, resetExpiredGuestSession, touchGuestActivity]);
 
   /* ── Persist strictly to the active actor's storage key ── */
   useEffect(() => {
@@ -173,6 +273,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   /* ── Actions ── */
   const addItem = useCallback((product: WizardSparepart, motorcycleName?: string) => {
+    if (isGuest) touchGuestActivity(true);
+    setGuestSessionResetNotice(false);
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
       if (existing) {
@@ -185,13 +287,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return [...prev, { product, quantity: 1, motorcycleName }];
     });
     setIsCartOpen(true);
-  }, []);
+  }, [isGuest, touchGuestActivity]);
 
   const removeItem = useCallback((productId: string) => {
+    if (isGuest) touchGuestActivity(true);
     setItems((prev) => prev.filter((i) => i.product.id !== productId));
-  }, []);
+  }, [isGuest, touchGuestActivity]);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
+    if (isGuest) touchGuestActivity(true);
     if (quantity <= 0) {
       setItems((prev) => prev.filter((i) => i.product.id !== productId));
       return;
@@ -201,15 +305,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         i.product.id === productId ? { ...i, quantity } : i
       )
     );
-  }, []);
+  }, [isGuest, touchGuestActivity]);
 
   const clearCart = useCallback(() => {
+    if (isGuest) touchGuestActivity(true);
     setItems([]);
     setPriceChanges([]);
     if (typeof window !== "undefined") {
       localStorage.removeItem(activeStorageKey);
     }
-  }, [activeStorageKey]);
+  }, [activeStorageKey, isGuest, touchGuestActivity]);
 
   const getItemCount = useCallback(() => {
     return items.reduce((sum, i) => sum + i.quantity, 0);
@@ -225,18 +330,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const openCart = useCallback(() => {
+    if (isGuest) touchGuestActivity(true);
     setIsCartOpen(true);
     syncPrices();
-  }, [syncPrices]);
+  }, [syncPrices, isGuest, touchGuestActivity]);
+
   const closeCart = useCallback(() => setIsCartOpen(false), []);
   const toggleCart = useCallback(() => {
+    if (isGuest) touchGuestActivity(true);
     setIsCartOpen((v) => {
       if (!v) syncPrices();
       return !v;
     });
-  }, [syncPrices]);
+  }, [syncPrices, isGuest, touchGuestActivity]);
 
   const dismissPriceChanges = useCallback(() => setPriceChanges([]), []);
+  const dismissGuestSessionResetNotice = useCallback(() => setGuestSessionResetNotice(false), []);
 
   return (
     <CartContext.Provider
@@ -256,6 +365,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         syncPrices,
         priceChanges,
         dismissPriceChanges,
+        guestSessionResetNotice,
+        dismissGuestSessionResetNotice,
       }}
     >
       {children}
@@ -266,7 +377,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 export function useCart() {
   const context = useContext(CartContext);
   if (context === undefined) {
-    throw new Error("useCart must be used within a CartProvider");
+    throw new Error("useCart must be used within an CartProvider");
   }
   return context;
 }

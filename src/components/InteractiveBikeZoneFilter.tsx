@@ -315,7 +315,7 @@ export default function InteractiveBikeZoneFilter({
             }}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
               transmission === "manual"
-                ? "bg-slate-900 text-amber-300 shadow-xs"
+                ? "bg-[#2C2416] text-[#FDE68A] shadow-xs"
                 : "text-muted hover:text-foreground"
             }`}
           >
@@ -330,7 +330,7 @@ export default function InteractiveBikeZoneFilter({
         {/* Left: Interactive SVG Diagram with Hotspots */}
         <div className="lg:col-span-6 relative rounded-2xl bg-[#FAF8F3] border border-border/80 p-3 md:p-4 overflow-hidden">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-[#4A4031] uppercase tracking-wider">
               {transmission === "matic" ? "Skema Motor Matic (Skutik)" : "Skema Motor Manual (Bebek / Sport)"}
             </span>
             {activeZone !== "all" && (
@@ -433,7 +433,7 @@ export default function InteractiveBikeZoneFilter({
                   className={`absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full font-display font-black text-xs flex items-center justify-center border-2 shadow-md transition-all cursor-pointer ${
                     isSelected
                       ? "bg-primary text-white border-white ring-4 ring-primary/35 scale-115 z-20"
-                      : "bg-slate-900/90 text-amber-300 border-amber-400 hover:bg-primary hover:text-white z-10"
+                      : "bg-[#2C2416]/95 text-[#FDE68A] border-primary hover:bg-primary hover:text-white z-10"
                   }`}
                 >
                   {z.number}
@@ -462,7 +462,7 @@ export default function InteractiveBikeZoneFilter({
                 >
                   <span
                     className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5 ${
-                      isSelected ? "bg-primary text-white" : "bg-slate-900 text-amber-300"
+                      isSelected ? "bg-primary text-white" : "bg-[#2C2416] text-[#FDE68A]"
                     }`}
                   >
                     {z.number}

@@ -1623,12 +1623,12 @@ export default function CashierPosPage() {
       {/* Mobile Thumb-Zone Sticky Bar when POS active on smartphones */}
       {!completedReceipt && (
         <div className="print:hidden lg:hidden sticky bottom-2 z-30 mt-4">
-          <div className="bg-slate-900/95 text-white border-2 border-primary/50 rounded-2xl p-3 shadow-2xl flex items-center justify-between gap-3 backdrop-blur-md">
+          <div className="bg-surface/95 text-foreground border-2 border-primary/45 rounded-2xl p-3 shadow-[0_14px_38px_rgba(120,88,18,0.18)] flex items-center justify-between gap-3 backdrop-blur-md">
             <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">
                 Total ({paymentMethod})
               </span>
-              <span className="font-display font-black text-lg text-white tabular-nums block leading-tight">
+              <span className="font-display font-black text-lg text-foreground tabular-nums block leading-tight">
                 {formatRupiah(grandTotal)}
               </span>
             </div>
