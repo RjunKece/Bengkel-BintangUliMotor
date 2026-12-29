@@ -50,7 +50,14 @@ import {
   type WizardSparepart,
   type SparepartBadge,
 } from "@/data/motorcycles";
-import { getRichProductDetails, getProductPricingTiers } from "@/lib/productDetails";
+import {
+  getRichProductDetails,
+  getProductPricingTiers,
+} from "@/lib/productDetails";
+import {
+  readBookingPartsStorage,
+  upsertBookingPartStorage,
+} from "@/lib/bookingPartsStorage";
 import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
 import InteractiveBikeZoneFilter, {
   type BikeTransmissionType,
@@ -673,13 +680,15 @@ function BookingModal({
   isOpen,
   onClose,
   onConfirm,
+  onAddAndContinue,
   part,
   motorcycle,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  part: WizardSparepart | null;
+  onAddAndContinue: () => void;
+  part: (WizardSparepart & { installPrice?: number | null; takeawayPrice?: number | null }) | null;
   motorcycle: Motorcycle | null;
 }) {
   // Close on Escape
@@ -758,10 +767,11 @@ function BookingModal({
                 <p className="mb-2 text-xs text-primary/70">{part.brand}</p>
                 {(() => {
                   const pr = getProductPricingTiers(part as any);
+                  const liveInstallPrice = part.installPrice ?? pr.installPrice;
                   return (
                     <div className="space-y-0.5">
-                      <p className="font-display font-bold text-lg text-primary">
-                        {formatRupiah(pr.installPrice)}
+                      <p className="font-display font-bold text-lg text-primary tabular-nums">
+                        {formatRupiah(liveInstallPrice)}
                       </p>
                       <p className="text-[11px] font-semibold text-emerald-700">
                         Termasuk jasa pasang (+{pr.installPercent}% • Usaha Mekanik: {pr.effortLevel})
@@ -772,19 +782,26 @@ function BookingModal({
               </div>
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2.5">
               <button
                 onClick={onConfirm}
-                className="w-full group inline-flex items-center justify-center gap-2.5 font-semibold rounded-xl  px-6 py-3.5 bg-primary text-white hover:bg-primary-hover hover:shadow-[0_4px_16px_rgba(184,134,11,0.15)] text-sm transition-all duration-300 cursor-pointer"
+                className="w-full group inline-flex items-center justify-center gap-2.5 font-semibold rounded-xl px-6 py-3.5 bg-primary text-white hover:bg-primary-hover hover:shadow-[0_4px_16px_rgba(184,134,11,0.15)] text-sm transition-all duration-300 cursor-pointer"
                 id="modal-confirm"
               >
                 <CheckCircle className="w-4 h-4" />
-                Ya, Lanjut Booking
+                Ya, Masuk ke Daftar Pasang &amp; Jadwal Layanan
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </button>
               <button
+                onClick={onAddAndContinue}
+                className="w-full inline-flex items-center justify-center gap-2 font-bold rounded-xl px-5 py-2.5 bg-primary-light text-primary hover:bg-primary hover:text-white border border-primary/30 text-xs transition-all cursor-pointer"
+                id="modal-add-more-parts"
+              >
+                + Masukkan Daftar Pasang &amp; Pilih Barang Lain
+              </button>
+              <button
                 onClick={onClose}
-                className="w-full inline-flex items-center justify-center gap-2 font-medium rounded-xl px-6 py-3 bg-surface-hover text-muted hover:text-foreground border border-border hover:border-primary/20 text-sm transition-all duration-300 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 font-medium rounded-xl px-6 py-2.5 bg-surface-hover text-muted hover:text-foreground border border-border hover:border-primary/20 text-sm transition-all duration-300 cursor-pointer"
                 id="modal-cancel"
               >
                 Batal
@@ -906,6 +923,13 @@ export default function SparepartPage() {
   const [bookingModalPart, setBookingModalPart] = useState<any | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detailModalPart, setDetailModalPart] = useState<any | null>(null);
+  const [queuedBookingCount, setQueuedBookingCount] = useState(0);
+  const [queuedToastName, setQueuedToastName] = useState("");
+
+  useEffect(() => {
+    const existing = readBookingPartsStorage(user?.userId || null);
+    setQueuedBookingCount(existing.reduce((s, it) => s + it.quantity, 0));
+  }, [user?.userId]);
 
   const effortOrder: Record<string, number> = { Ringan: 1, Sedang: 2, Sulit: 3 };
 
@@ -1168,6 +1192,24 @@ export default function SparepartPage() {
     setBookingModalOpen(true);
   }, []);
 
+  const persistSelectedPartForService = useCallback(() => {
+    if (!bookingModalPart) return null;
+    const pricing = getProductPricingTiers(bookingModalPart as any);
+    const installPrice = Number(bookingModalPart.installPrice ?? pricing.installPrice);
+    const takeawayPrice = Number(bookingModalPart.takeawayPrice ?? pricing.takeawayPrice);
+    const nextList = upsertBookingPartStorage(user?.userId || null, {
+      id: String(bookingModalPart.id),
+      name: bookingModalPart.name,
+      brand: bookingModalPart.brand || bookingModalPart.sku || "Resmi Bengkel",
+      category: bookingModalPart.category || bookingModalPart.categoryName || "Produk Bengkel",
+      installPrice,
+      takeawayPrice,
+      quantity: 1,
+    });
+    setQueuedBookingCount(nextList.reduce((s, it) => s + it.quantity, 0));
+    return { installPrice, takeawayPrice };
+  }, [bookingModalPart, user?.userId]);
+
   const handleBookingConfirm = useCallback(() => {
     if (!bookingModalPart) return;
     const activeMoto =
@@ -1175,15 +1217,11 @@ export default function SparepartPage() {
       (catMotorcycleId !== "all"
         ? motorcycles.find((m) => m.id === catMotorcycleId) || UNIVERSAL_MOTORCYCLE
         : UNIVERSAL_MOTORCYCLE);
-    const pricing = getProductPricingTiers(bookingModalPart as any);
+
+    persistSelectedPartForService();
 
     const params = new URLSearchParams({
-      sparepartId: bookingModalPart.id,
-      sparepartName: bookingModalPart.name,
-      sparepartBrand: bookingModalPart.brand,
-      sparepartPrice: (bookingModalPart.installPrice ?? pricing.installPrice).toString(),
-      takeawayPrice: (bookingModalPart.takeawayPrice ?? pricing.takeawayPrice).toString(),
-      sparepartCategory: bookingModalPart.category,
+      fromProduct: bookingModalPart.name,
       motorcycleId: activeMoto.id,
       motorcycleName: activeMoto.name,
       brand: selectedBrand || activeMoto.brand,
@@ -1191,8 +1229,17 @@ export default function SparepartPage() {
     });
 
     setBookingModalOpen(false);
-    router.push(`/booking?${params.toString()}`);
-  }, [bookingModalPart, selectedMotorcycle, selectedBrand, selectedTransmission, catMotorcycleId, router]);
+    setBookingModalPart(null);
+    router.push(`/booking?${params.toString()}#daftar-produk-pasang`);
+  }, [bookingModalPart, selectedMotorcycle, selectedBrand, selectedTransmission, catMotorcycleId, persistSelectedPartForService, router]);
+
+  const handleBookingAddMore = useCallback(() => {
+    if (!bookingModalPart) return;
+    persistSelectedPartForService();
+    setQueuedToastName(bookingModalPart.name);
+    setBookingModalOpen(false);
+    setBookingModalPart(null);
+  }, [bookingModalPart, persistSelectedPartForService]);
 
   const handleBookingClose = useCallback(() => {
     setBookingModalOpen(false);
@@ -1439,6 +1486,25 @@ export default function SparepartPage() {
                   <button type="button" onClick={() => setCatalogBanner("")} className="cursor-pointer p-0.5">
                     <X className="w-3.5 h-3.5" />
                   </button>
+                </div>
+              )}
+
+              {!isStaff && queuedBookingCount > 0 && (
+                <div className="p-3 rounded-xl bg-primary-light/70 border border-primary/40 text-foreground text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <Wrench className="w-4 h-4 text-primary shrink-0" />
+                    <span>
+                      {queuedToastName ? `"${queuedToastName}" ditambahkan ke daftar pasang! ` : ""}
+                      Total <strong>{queuedBookingCount} item</strong> siap dipasang di bengkel.
+                    </span>
+                  </div>
+                  <Link
+                    href="/booking#daftar-produk-pasang"
+                    className="btn-primary text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    <span>Lanjut ke Jadwal Layanan</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
               )}
             </div>
@@ -1749,6 +1815,7 @@ export default function SparepartPage() {
         isOpen={bookingModalOpen}
         onClose={handleBookingClose}
         onConfirm={handleBookingConfirm}
+        onAddAndContinue={handleBookingAddMore}
         part={bookingModalPart}
         motorcycle={
           selectedMotorcycle ||

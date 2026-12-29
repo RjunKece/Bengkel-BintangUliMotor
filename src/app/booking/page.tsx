@@ -36,9 +36,16 @@ import {
   X,
 } from "lucide-react";
 import ServiceCalculator from "@/components/ServiceCalculator";
-import { useCart, GUEST_LAST_ACTIVE_KEY, GUEST_IDLE_TIMEOUT_MS } from "@/context/CartContext";
+import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { useRealtimePriceSync } from "@/hooks/useRealtimePriceSync";
+import {
+  type BookingPartItem,
+  getBookingPartsStorageKey,
+  readBookingPartsStorage,
+  writeBookingPartsStorage,
+  touchGuestBookingWindow,
+} from "@/lib/bookingPartsStorage";
 import { serviceTypes } from "@/data/services";
 import { formatRupiah } from "@/data/spareparts";
 import {
@@ -74,16 +81,6 @@ const stagger = {
 type HandlingMethod = "self" | "pickup" | "";
 type UrgencyLevel = "santai" | "standar" | "darurat" | "";
 type TicketStatus = "pending" | "diterima" | "dikerjakan" | "selesai";
-
-interface BookingPartItem {
-  id: string;
-  name: string;
-  brand: string;
-  category: string;
-  installPrice: number;
-  takeawayPrice: number;
-  quantity: number;
-}
 
 interface LiveCatalogItem {
   id: string;
@@ -147,10 +144,6 @@ const initialForm: BookingFormData = {
   urgency: "",
   notes: "",
 };
-
-function getBookingPartsStorageKey(userId?: string | null): string {
-  return userId ? `bintang-uli-booking-parts:user:${userId}` : "bintang-uli-booking-parts:guest";
-}
 
 function getTodayString(): string {
   const d = new Date();
@@ -304,39 +297,59 @@ function BookingContent() {
   const partsStorageKey = getBookingPartsStorageKey(user?.userId || null);
   const [bookingParts, setBookingParts] = useState<BookingPartItem[]>([]);
   const [partsHydratedKey, setPartsHydratedKey] = useState<string | null>(null);
+  const [justAddedBanner, setJustAddedBanner] = useState<string>("");
   const urlMergedRef = React.useRef<string | null>(null);
+  const partsSectionRef = React.useRef<HTMLDivElement>(null);
+
+  const fromProductParam = searchParams.get("fromProduct");
 
   useEffect(() => {
     if (authLoading || typeof window === "undefined") return;
 
     queueMicrotask(() => {
       try {
-        if (!user?.userId) {
-          const lastActiveRaw = localStorage.getItem(GUEST_LAST_ACTIVE_KEY);
-          const lastActive = lastActiveRaw ? Number(lastActiveRaw) : 0;
-          if (lastActive > 0 && Date.now() - lastActive >= GUEST_IDLE_TIMEOUT_MS) {
-            localStorage.removeItem("bintang-uli-booking-parts:guest");
-          }
-        }
-
-        const storedRaw = localStorage.getItem(partsStorageKey);
-        const storedList: BookingPartItem[] = storedRaw ? JSON.parse(storedRaw) : [];
-        let merged = Array.isArray(storedList) ? [...storedList] : [];
+        let merged = readBookingPartsStorage(user?.userId || null);
+        let shouldCleanUrl = false;
 
         if (sparepartFromURL && urlMergedRef.current !== sparepartFromURL.id) {
           urlMergedRef.current = sparepartFromURL.id;
-          const exists = merged.some((p) => p.id === sparepartFromURL.id);
-          if (!exists) {
+          const idx = merged.findIndex((p) => p.id === sparepartFromURL.id);
+          if (idx >= 0) {
+            merged = merged.map((p, i) =>
+              i === idx ? { ...p, quantity: p.quantity + 1 } : p
+            );
+          } else {
             merged = [...merged, sparepartFromURL];
           }
+          writeBookingPartsStorage(user?.userId || null, merged);
+          setJustAddedBanner(sparepartFromURL.name);
+          shouldCleanUrl = true;
+        } else if (fromProductParam) {
+          setJustAddedBanner(fromProductParam);
+          shouldCleanUrl = true;
         }
+
         setBookingParts(merged);
+
+        if (shouldCleanUrl) {
+          const nextParams = new URLSearchParams();
+          if (urlBrand && urlBrand !== ("Lainnya" as Brand)) nextParams.set("brand", urlBrand);
+          if (urlTransmission && urlTransmission !== ("Lainnya" as Transmission)) {
+            nextParams.set("transmission", urlTransmission);
+          }
+          if (urlMotorcycleId && urlMotorcycleId !== "universal-motorcycle") {
+            nextParams.set("motorcycleId", urlMotorcycleId);
+          }
+          const qs = nextParams.toString();
+          router.replace(qs ? `/booking?${qs}` : "/booking", { scroll: false });
+          partsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
       } catch {
         setBookingParts(sparepartFromURL ? [sparepartFromURL] : []);
       }
       setPartsHydratedKey(partsStorageKey);
     });
-  }, [authLoading, partsStorageKey, user?.userId, sparepartFromURL]);
+  }, [authLoading, partsStorageKey, user?.userId, sparepartFromURL, fromProductParam, urlBrand, urlTransmission, urlMotorcycleId, router]);
 
   // Clear guest booking parts immediately when guest 15-min idle expiry fires
   useEffect(() => {
@@ -387,13 +400,7 @@ function BookingContent() {
   }, [liveProducts]);
 
   const touchGuestWindow = useCallback(() => {
-    if (!user?.userId && typeof window !== "undefined") {
-      try {
-        localStorage.setItem(GUEST_LAST_ACTIVE_KEY, String(Date.now()));
-      } catch {
-        // ignore
-      }
-    }
+    touchGuestBookingWindow(user?.userId || null);
   }, [user?.userId]);
 
   const handleAddBookingPart = useCallback(
@@ -458,14 +465,41 @@ function BookingContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [ticket, setTicket] = useState<TicketData | null>(null);
 
+  // Auto-fill logged-in user's name & phone cleanly
+  useEffect(() => {
+    if (!user?.userId) return;
+    fetch("/api/auth/profile", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.user) {
+          setForm((prev) => ({
+            ...prev,
+            name: prev.name || d.user.name || "",
+            whatsapp: prev.whatsapp || d.user.phone || "",
+            address: prev.address || d.user.profile?.address || "",
+          }));
+        }
+      })
+      .catch(() => {});
+  }, [user?.userId]);
+
   useEffect(() => {
     if (urlBrand || urlTransmission || urlMotorcycleId) {
       queueMicrotask(() => {
         setForm((prev) => ({
           ...prev,
-          brand: urlBrand || prev.brand,
-          transmission: urlTransmission || prev.transmission,
-          motorcycleId: urlMotorcycleId || prev.motorcycleId,
+          brand:
+            urlBrand && urlBrand !== ("Lainnya" as Brand)
+              ? urlBrand
+              : prev.brand,
+          transmission:
+            urlTransmission && urlTransmission !== ("Lainnya" as Transmission)
+              ? urlTransmission
+              : prev.transmission,
+          motorcycleId:
+            urlMotorcycleId && urlMotorcycleId !== "universal-motorcycle"
+              ? urlMotorcycleId
+              : prev.motorcycleId,
         }));
       });
     }
@@ -756,8 +790,61 @@ function BookingContent() {
             </motion.p>
           </motion.div>
 
+          {/* ═══ STEP-BY-STEP SOP BAR (Layanan Bengkel) ═══ */}
+          <div className="mb-5 p-3.5 rounded-2xl bg-surface border border-border grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-primary-light/60 border border-primary/25">
+              <span className="w-6 h-6 rounded-full bg-primary text-white font-black flex items-center justify-center shrink-0">
+                1
+              </span>
+              <div>
+                <p className="font-bold text-foreground leading-tight">Cek Produk Pasang</p>
+                <p className="text-[11px] text-muted">Tambah / ubah item dipasang</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-surface-hover border border-border">
+              <span className="w-6 h-6 rounded-full bg-[#2C2416] text-[#FDE68A] font-black flex items-center justify-center shrink-0">
+                2
+              </span>
+              <div>
+                <p className="font-bold text-foreground leading-tight">Data Diri &amp; Motor</p>
+                <p className="text-[11px] text-muted">Nama, WA, motor &amp; metode</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-surface-hover border border-border">
+              <span className="w-6 h-6 rounded-full bg-[#2C2416] text-[#FDE68A] font-black flex items-center justify-center shrink-0">
+                3
+              </span>
+              <div>
+                <p className="font-bold text-foreground leading-tight">Jadwal &amp; Konfirmasi WA</p>
+                <p className="text-[11px] text-muted">Masuk antrean kasir bengkel</p>
+              </div>
+            </div>
+          </div>
+
+          {justAddedBanner && (
+            <div className="mb-4 p-3.5 rounded-xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-xs font-bold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  <strong>&ldquo;{justAddedBanner}&rdquo;</strong> otomatis masuk ke daftar produk yang akan dipasang. Silakan lengkapi Data Diri, Motor, dan Jadwal di bawah!
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setJustAddedBanner("")}
+                className="p-1 hover:bg-emerald-200/60 rounded cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* ═══ MULTI-ITEM PRODUK UNTUK DIPASANG (BISA TAMBAH, +/- QTY, HAPUS, ATAU PINDAH KE KERANJANG BELANJA) ═══ */}
-          <div className="mb-6 classic-card border-2 border-primary/35 bg-primary-light/30 p-4 md:p-5 rounded-2xl space-y-4">
+          <div
+            id="daftar-produk-pasang"
+            ref={partsSectionRef}
+            className="mb-6 classic-card border-2 border-primary/35 bg-primary-light/30 p-4 md:p-5 rounded-2xl space-y-4"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-primary-light border border-primary/30 flex items-center justify-center shrink-0">
